@@ -1,0 +1,57 @@
+{
+  "name": "arsenal",
+  "version": "1.0.0",
+  "description": "Pasta de ferramentas de segurança estilo iOS",
+  "main": "src/main.js",
+  "author": "Raven Ferramentas",
+  "license": "MIT",
+  "scripts": {
+    "icon": "node scripts/make-icon.js",
+    "icons": "node scripts/build-icons.js",
+    "start": "electron .",
+    "dist": "npm run icon && npm run icons && electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "br.com.ravenferramentas.arsenal",
+    "productName": "Arsenal",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "devDependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.0",
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@fontsource-variable/outfit": "^5.3.0",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
+    "@fontsource-variable/sora": "^5.3.0",
+    "@fontsource-variable/space-grotesk": "^5.3.0",
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
+    "lucide": "^1.86.0"
+  }
+}

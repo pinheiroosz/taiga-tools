@@ -1,0 +1,22 @@
+/* Fontes embutidas (variáveis, subconjunto latino): funcionam offline. Geradas a partir de @fontsource-variable. */
+@font-face { font-family: 'Manrope Variable'; src: url('fonts/manrope.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Inter Variable'; src: url('fonts/inter.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Outfit Variable'; src: url('fonts/outfit.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Sora Variable'; src: url('fonts/sora.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'DM Sans Variable'; src: url('fonts/dm-sans.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Plus Jakarta Sans Variable'; src: url('fonts/plus-jakarta-sans.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Space Grotesk Variable'; src: url('fonts/space-grotesk.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Geist Variable'; src: url('fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono Variable'; src: url('fonts/jetbrains-mono.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+
+/* escolha do usuário vence o --font de qualquer tema */
+html[data-font="manrope"] { --font: 'Manrope Variable', 'Segoe UI', system-ui, sans-serif; }
+html[data-font="inter"] { --font: 'Inter Variable', 'Segoe UI', system-ui, sans-serif; }
+html[data-font="outfit"] { --font: 'Outfit Variable', 'Segoe UI', system-ui, sans-serif; }
+html[data-font="sora"] { --font: 'Sora Variable', 'Segoe UI', system-ui, sans-serif; }
+html[data-font="dm-sans"] { --font: 'DM Sans Variable', 'Segoe UI', system-ui, sans-serif; }
+html[data-font="plus-jakarta-sans"] { --font: 'Plus Jakarta Sans Variable', 'Segoe UI', system-ui, sans-serif; }
+html[data-font="space-grotesk"] { --font: 'Space Grotesk Variable', 'Segoe UI', system-ui, sans-serif; }
+html[data-font="geist"] { --font: 'Geist Variable', 'Segoe UI', system-ui, sans-serif; }
+html[data-font="jetbrains-mono"] { --font: 'JetBrains Mono Variable', 'Cascadia Mono', Consolas, monospace; }
+html[data-font="system"] { --font: system-ui, "Segoe UI", sans-serif; }

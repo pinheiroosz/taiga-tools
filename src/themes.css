@@ -1,0 +1,185 @@
+/* Variáveis de cada tema. O tema "system" vira dark/light via JS (prefers-color-scheme). */
+:root, [data-theme="dark"] {
+  --bg-rgb: 18 20 28;
+  --alpha-base: .58;
+  --text: #f2f4f8;
+  --muted: rgba(255,255,255,.55);
+  --surface: rgba(255,255,255,.07);
+  --surface-2: rgba(255,255,255,.14);
+  --border: rgba(255,255,255,.12);
+  --accent: #6ea8ff;
+  --accent2: #a78bfa;
+  --on-accent: #0b1020;
+  --ico-bg: rgba(255,255,255,.09);
+  --ico-shadow: 0 4px 12px rgba(0,0,0,.35);
+  --ico-shadow-hover: 0 8px 20px rgba(0,0,0,.45);
+  --ico-radius: 14px;
+  --glow: none;
+  --toast-bg: rgba(30,33,44,.96);
+  --danger: #ff9b9b;
+  --bf: none;
+  --orbs: 0;
+  --sheen: 0;
+  --orb1: transparent; --orb2: transparent; --orb3: transparent;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+[data-theme="light"] {
+  --bg-rgb: 246 247 251;
+  --alpha-base: .74;
+  --text: #1a1d27;
+  --muted: rgba(26,29,39,.56);
+  --surface: rgba(0,0,0,.05);
+  --surface-2: rgba(0,0,0,.10);
+  --border: rgba(0,0,0,.12);
+  --accent: #2f6bff;
+  --accent2: #7c4dff;
+  --on-accent: #fff;
+  --ico-bg: rgba(255,255,255,.92);
+  --ico-shadow: 0 4px 12px rgba(20,30,60,.18);
+  --ico-shadow-hover: 0 8px 20px rgba(20,30,60,.26);
+  --toast-bg: rgba(255,255,255,.97);
+  --danger: #d33a3a;
+}
+
+[data-theme="neon"] {
+  --bg-rgb: 8 6 22;
+  --alpha-base: .84;
+  --text: #e9fbff;
+  --muted: rgba(233,251,255,.55);
+  --surface: rgba(0,240,255,.06);
+  --surface-2: rgba(0,240,255,.15);
+  --border: rgba(0,240,255,.35);
+  --accent: #00f0ff;
+  --accent2: #ff2bd6;
+  --on-accent: #04101a;
+  --ico-bg: rgba(0,240,255,.06);
+  --ico-shadow: 0 0 0 1px rgba(0,240,255,.45), 0 0 14px rgba(0,240,255,.35), inset 0 0 12px rgba(255,43,214,.22);
+  --ico-shadow-hover: 0 0 0 1px #00f0ff, 0 0 22px rgba(0,240,255,.8), inset 0 0 14px rgba(255,43,214,.4);
+  --glow: 0 0 12px rgba(0,240,255,.75), 0 0 30px rgba(255,43,214,.35);
+  --toast-bg: rgba(10,8,30,.97);
+  --danger: #ff6b9b;
+}
+
+[data-theme="glass"] {
+  --bg-rgb: 30 36 68;
+  --alpha-base: .26;
+  --text: #ffffff;
+  --muted: rgba(255,255,255,.66);
+  --surface: rgba(255,255,255,.11);
+  --surface-2: rgba(255,255,255,.22);
+  --border: rgba(255,255,255,.30);
+  --accent: rgba(255,255,255,.92);
+  --accent2: #9ecbff;
+  --on-accent: #0d1530;
+  --ico-bg: linear-gradient(150deg, rgba(255,255,255,.38), rgba(255,255,255,.07) 55%, rgba(255,255,255,.16));
+  --ico-shadow: inset 0 1px 1px rgba(255,255,255,.75), inset 0 -1px 2px rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.14), 0 10px 24px rgba(8,12,40,.30);
+  --ico-shadow-hover: inset 0 1px 1px rgba(255,255,255,.9), inset 0 -1px 2px rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.22), 0 16px 32px rgba(8,12,40,.38);
+  --ico-radius: 19px;
+  --toast-bg: rgba(40,48,90,.72);
+  --bf: blur(16px) saturate(1.9);
+  --text-shadow: 0 1px 8px rgba(0,0,0,.5);
+  --orbs: 1;
+  --sheen: 1;
+  --orb1: rgba(94,140,255,.95);
+  --orb2: rgba(255,92,184,.85);
+  --orb3: rgba(64,224,208,.8);
+}
+
+[data-theme="glass-light"] {
+  --bg-rgb: 255 255 255;
+  --alpha-base: .34;
+  --text: #11162a;
+  --muted: rgba(17,22,42,.60);
+  --surface: rgba(255,255,255,.38);
+  --surface-2: rgba(255,255,255,.62);
+  --border: rgba(255,255,255,.7);
+  --accent: rgba(17,22,42,.88);
+  --accent2: #2f6bff;
+  --on-accent: #fff;
+  --ico-bg: linear-gradient(150deg, rgba(255,255,255,.9), rgba(255,255,255,.35) 55%, rgba(255,255,255,.6));
+  --ico-shadow: inset 0 1px 1px #fff, inset 0 -1px 2px rgba(255,255,255,.6), inset 0 0 0 1px rgba(255,255,255,.55), 0 10px 24px rgba(50,70,140,.22);
+  --ico-shadow-hover: inset 0 1px 1px #fff, inset 0 -1px 2px rgba(255,255,255,.8), inset 0 0 0 1px rgba(255,255,255,.8), 0 16px 32px rgba(50,70,140,.3);
+  --ico-radius: 19px;
+  --toast-bg: rgba(255,255,255,.8);
+  --danger: #d33a3a;
+  --bf: blur(16px) saturate(1.6);
+  --text-shadow: 0 1px 6px rgba(255,255,255,.75);
+  --orbs: 1;
+  --sheen: 1;
+  --orb1: rgba(120,170,255,.95);
+  --orb2: rgba(255,150,200,.85);
+  --orb3: rgba(150,235,200,.85);
+}
+
+[data-theme="dracula"] {
+  --bg-rgb: 40 42 54;
+  --alpha-base: .80;
+  --text: #f8f8f2;
+  --muted: rgba(248,248,242,.55);
+  --surface: rgba(98,114,164,.22);
+  --surface-2: rgba(189,147,249,.25);
+  --border: rgba(189,147,249,.30);
+  --accent: #bd93f9;
+  --accent2: #ff79c6;
+  --on-accent: #1d1e2a;
+  --ico-bg: rgba(68,71,90,.85);
+  --toast-bg: rgba(52,54,70,.97);
+  --danger: #ff6e6e;
+}
+
+[data-theme="nord"] {
+  --bg-rgb: 46 52 64;
+  --alpha-base: .78;
+  --text: #eceff4;
+  --muted: rgba(236,239,244,.56);
+  --surface: rgba(136,192,208,.10);
+  --surface-2: rgba(136,192,208,.22);
+  --border: rgba(136,192,208,.28);
+  --accent: #88c0d0;
+  --accent2: #81a1c1;
+  --on-accent: #1f2530;
+  --ico-bg: rgba(59,66,82,.9);
+  --toast-bg: rgba(59,66,82,.97);
+  --danger: #e58a93;
+}
+
+[data-theme="matrix"] {
+  --bg-rgb: 2 12 6;
+  --alpha-base: .88;
+  --text: #b8ffcb;
+  --muted: rgba(184,255,203,.5);
+  --surface: rgba(0,255,102,.06);
+  --surface-2: rgba(0,255,102,.16);
+  --border: rgba(0,255,102,.30);
+  --accent: #00ff66;
+  --accent2: #7cff00;
+  --on-accent: #02140a;
+  --ico-bg: rgba(0,255,102,.06);
+  --ico-shadow: 0 0 0 1px rgba(0,255,102,.4), 0 0 10px rgba(0,255,102,.25);
+  --ico-shadow-hover: 0 0 0 1px #00ff66, 0 0 20px rgba(0,255,102,.6);
+  --glow: 0 0 14px rgba(0,255,102,.55);
+  --ico-radius: 8px;
+  --toast-bg: rgba(2,18,8,.97);
+  --danger: #ff6b6b;
+  --font: "Cascadia Mono", "Consolas", monospace;
+}
+
+[data-theme="sunset"] {
+  --bg-rgb: 44 18 40;
+  --alpha-base: .62;
+  --text: #fff1ea;
+  --muted: rgba(255,241,234,.6);
+  --surface: rgba(255,150,100,.10);
+  --surface-2: rgba(255,150,100,.22);
+  --border: rgba(255,170,120,.30);
+  --accent: #ff7a59;
+  --accent2: #ffb347;
+  --on-accent: #2a0d1c;
+  --ico-bg: linear-gradient(150deg, rgba(255,170,120,.28), rgba(255,90,140,.10));
+  --ico-shadow: inset 0 1px 1px rgba(255,220,190,.35), 0 8px 20px rgba(30,5,25,.4);
+  --ico-shadow-hover: inset 0 1px 1px rgba(255,220,190,.5), 0 14px 28px rgba(30,5,25,.5);
+  --ico-radius: 17px;
+  --toast-bg: rgba(60,22,52,.97);
+  --danger: #ff9b9b;
+}

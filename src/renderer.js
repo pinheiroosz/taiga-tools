@@ -1,0 +1,919 @@
+const $ = (id) => document.getElementById(id);
+const grid = $('grid');
+const tabsEl = $('tabs');
+const toastEl = $('toast');
+const dropzone = $('dropzone');
+const content = $('content');
+const panel = $('panel');
+const settingsEl = $('settings');
+const popEl = $('popover');
+const tipEl = $('tooltip');
+
+let state = { active: null, folders: [], apps: [], settings: { iconSize: 58, showLabels: true, theme: 'glass', material: 'acrylic', opacity: null, animations: true, rememberPosition: true, pinned: false, closeOnBlur: false, launchAtLogin: false, layout: { mode: 'float', edge: 'left', align: 'center', visibility: 'fixed', display: null } }, badge: false, displays: [], recent: false };
+let dragIndex = -1;
+let dragAppId = null;
+let popFolderId = null;
+let toastTimer;
+
+const animOn = () => state.settings.animations && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+
+// ---------- menu lateral compacto ----------
+// No menu lateral a interface vira uma barra só de ícones (como a barra de tarefas). Com as configurações
+// abertas ela volta ao formato completo (precisa de espaço), e o badge (recolhido) tem layout próprio.
+const isDockMode = () => state.settings.layout.mode === 'dock';
+const isCompact = () => isDockMode() && !state.badge && !settingsEl.classList.contains('open');
+let clickThrough = false;
+function setClickThrough(v) {
+  if (v === clickThrough) return;
+  clickThrough = v;
+  window.arsenal.setClickThrough(v);
+}
+function syncCompact() {
+  const c = isCompact();
+  document.body.classList.toggle('compact', c);
+  if (!c) setClickThrough(false);
+}
+// janela maior que a barra: a parte vazia deixa o clique passar para o que está atrás
+document.addEventListener('mousemove', (e) => {
+  if (!document.body.classList.contains('compact')) return;
+  setClickThrough(!e.target.closest?.('#content, #popover, #tooltip, #toast'));
+});
+
+// ---------- aviso (toast), com ação opcional ----------
+function toast(msg, action) {
+  toastEl.replaceChildren(document.createTextNode(msg));
+  toastEl.classList.toggle('has-action', !!action);
+  if (action) {
+    const b = document.createElement('button');
+    b.className = 'toast-action';
+    b.append(icon(action.icon || 'undo-2', 13), document.createTextNode(action.label));
+    b.addEventListener('click', () => { toastEl.classList.remove('show'); action.run(); });
+    toastEl.appendChild(b);
+  }
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), action ? 6000 : 2600);
+}
+
+// ---------- posicionamento de tooltip / popover (sempre dentro do painel) ----------
+function placeFloating(el, anchor, gap = 8) {
+  const pr = panel.getBoundingClientRect();
+  const a = anchor.getBoundingClientRect();
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const edge = state.settings.layout.edge;
+  if (document.body.classList.contains('compact') && edge !== 'top') {
+    // barra vertical: popover/dica aparecem AO LADO do ícone, no lado de dentro da tela
+    const right = edge === 'left';
+    const x = right ? a.right + gap : a.left - w - gap;
+    const y = Math.min(Math.max(a.top + a.height / 2 - h / 2, pr.top + 8), pr.bottom - h - 8);
+    el.style.left = Math.min(Math.max(x, pr.left + 8), pr.right - w - 8) + 'px';
+    el.style.top = y + 'px';
+    el.style.transformOrigin = `${right ? '0' : '100%'} ${a.top + a.height / 2 - y}px`;
+    return;
+  }
+  const left = Math.min(Math.max(a.left + a.width / 2 - w / 2, pr.left + 8), pr.right - w - 8);
+  let top = a.bottom + gap;
+  let below = true;
+  if (top + h > pr.bottom - 8) { top = a.top - h - gap; below = false; }
+  top = Math.max(top, pr.top + 8);
+  el.style.left = left + 'px';
+  el.style.top = top + 'px';
+  el.style.transformOrigin = `${a.left + a.width / 2 - left}px ${below ? '0' : '100%'}`;
+}
+
+// ---------- tooltip personalizado ([data-tip]) ----------
+let tipTarget = null;
+let tipTimer;
+function hideTip() {
+  clearTimeout(tipTimer);
+  tipEl.classList.remove('show');
+  tipTarget = null;
+}
+function showTip(t) {
+  tipEl.replaceChildren(document.createTextNode(t.dataset.tip));
+  if (t.dataset.kbd) { const k = document.createElement('kbd'); k.textContent = t.dataset.kbd; tipEl.appendChild(k); }
+  placeFloating(tipEl, t, 9);
+  tipEl.classList.add('show');
+}
+document.addEventListener('mouseover', (e) => {
+  const t = e.target.closest?.('[data-tip]');
+  if (t === tipTarget) return;
+  const wasShown = tipEl.classList.contains('show');
+  hideTip();
+  if (!t) return;
+  tipTarget = t;
+  tipTimer = setTimeout(() => showTip(t), wasShown ? 40 : 380);
+});
+document.addEventListener('mouseleave', hideTip);
+document.addEventListener('mousedown', hideTip);
+document.addEventListener('wheel', hideTip, { passive: true });
+
+// ---------- popover de ações (estilo iOS) ----------
+let popAnchor = null;
+let popTimer;
+function hidePopover() {
+  clearTimeout(popTimer);
+  delete popEl.dataset.sticky;
+  popEl.classList.remove('show');
+  popAnchor?.classList.remove('lifted');
+  popAnchor = null;
+}
+function scheduleHidePopover() {
+  clearTimeout(popTimer);
+  if (popEl.dataset.sticky) return; // renomeando: só fecha com Enter/Esc/clique fora
+  popTimer = setTimeout(hidePopover, 230);
+}
+popEl.addEventListener('mouseenter', () => { clearTimeout(popTimer); clearTimeout(collapseTimer); });
+popEl.addEventListener('mouseleave', scheduleHidePopover);
+
+function popItem({ iconName, label, danger, disabled, run, arm }) {
+  const b = document.createElement('button');
+  b.className = 'pop-item' + (danger ? ' danger' : '');
+  b.setAttribute('role', 'menuitem');
+  b.disabled = !!disabled;
+  const l = document.createElement('span');
+  l.textContent = label;
+  b.append(l, icon(iconName, 16));
+  let armed = false;
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (arm && !armed) { // exclusão em dois cliques
+      armed = true;
+      b.classList.add('armed');
+      l.textContent = arm;
+      setTimeout(() => { armed = false; b.classList.remove('armed'); l.textContent = label; }, 3200);
+      return;
+    }
+    run();
+  });
+  return b;
+}
+
+function openPopover(anchor, nodes) {
+  clearTimeout(popTimer);
+  hideTip();
+  popAnchor?.classList.remove('lifted');
+  popAnchor = anchor;
+  if (anchor.classList.contains('tile')) anchor.classList.add('lifted');
+  popEl.replaceChildren(...nodes);
+  placeFloating(popEl, anchor, 8);
+  popEl.classList.add('show');
+}
+
+// campo de renomear dentro de um popover (usado no menu compacto, onde não há rótulo para editar)
+function openRenamePopover(anchor, old, maxLen, onSave) {
+  const input = document.createElement('input');
+  input.className = 'pop-input';
+  input.value = old;
+  input.maxLength = maxLen;
+  input.spellcheck = false;
+  const hint = document.createElement('div');
+  hint.className = 'pop-hint';
+  hint.textContent = 'Enter salva · Esc cancela';
+  openPopover(anchor, [popTitle('Renomear'), input, hint]);
+  popEl.dataset.sticky = '1';
+  input.focus({ preventScroll: true });
+  input.select();
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    hidePopover();
+    if (save && input.value.trim() && input.value.trim() !== old) await onSave(input.value);
+    refresh();
+  };
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') finish(true);
+    if (e.key === 'Escape') finish(false);
+  });
+  input.addEventListener('blur', () => setTimeout(() => finish(true), 120));
+}
+
+const popTitle = (text) => { const d = document.createElement('div'); d.className = 'pop-title'; d.textContent = text; return d; };
+const popSep = () => { const d = document.createElement('div'); d.className = 'pop-sep'; return d; };
+
+function openAppPopover(anchor, app) {
+  openPopover(anchor, [
+    popTitle(app.name),
+    popItem({ iconName: 'external-link', label: 'Abrir', run: () => { hidePopover(); launch(app.id); } }),
+    popItem({ iconName: 'pencil', label: 'Renomear', run: () => { hidePopover(); startRenameApp(app.id); } }),
+    popSep(),
+    ...(state.recent ? [popItem({ iconName: 'x', label: 'Remover dos recentes', run: async () => { hidePopover(); await window.arsenal.removeRecent(app.id); refresh(); } })] : [popItem({
+      iconName: 'trash', label: 'Excluir', danger: true,
+      run: async () => {
+        hidePopover();
+        const snap = await window.arsenal.removeApp(app.id);
+        await refresh();
+        toast(`"${app.name}" removido do Arsenal`, { label: 'Desfazer', run: async () => { await window.arsenal.restoreApp(snap); refresh({ animate: true }); } });
+      },
+    })]),
+  ]);
+}
+
+function openFolderPopover(anchor, folder) {
+  if (folder.special) {
+    openPopover(anchor, [
+      popTitle(folder.name),
+      popItem({ iconName: 'trash', label: 'Limpar recentes', danger: true, run: async () => { hidePopover(); await window.arsenal.clearRecent(); await refresh(); toast('Recentes limpos'); } }),
+    ]);
+    return;
+  }
+  const showIcons = () => {
+    const wrap = document.createElement('div');
+    wrap.className = 'pop-icons';
+    for (const name of window.FOLDER_ICONS) {
+      const b = document.createElement('button');
+      b.className = name === (folder.icon || 'folder') ? 'sel' : '';
+      b.append(icon(name, 18));
+      b.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await window.arsenal.setFolderIcon(folder.id, name);
+        hidePopover();
+        refresh();
+      });
+      wrap.appendChild(b);
+    }
+    popEl.replaceChildren(popTitle('Ícone da pasta'), wrap);
+    placeFloating(popEl, anchor, 8);
+  };
+  openPopover(anchor, [
+    popTitle(folder.name),
+    popItem({ iconName: 'pencil', label: 'Renomear', run: () => { hidePopover(); startRename(folder.id); } }),
+    popItem({ iconName: 'palette', label: 'Alterar ícone', run: showIcons }),
+    popSep(),
+    popItem({
+      iconName: 'trash', label: 'Excluir pasta', danger: true, disabled: state.folders.length < 2, arm: 'Clique para confirmar',
+      run: async () => { hidePopover(); await window.arsenal.deleteFolder(folder.id); await refresh({ animate: true }); toast(`Pasta "${folder.name}" excluída`); },
+    }),
+  ]);
+}
+
+// ---------- temas ----------
+const THEMES = [
+  { id: 'system', name: 'Sistema', bg: 'linear-gradient(115deg,#12141c 50%,#f2f3f8 50%)', dots: ['#6ea8ff', '#2f6bff'] },
+  { id: 'dark', name: 'Escuro', bg: '#12141c', dots: ['#6ea8ff', '#a78bfa'] },
+  { id: 'light', name: 'Claro', bg: '#f4f5fa', dots: ['#2f6bff', '#7c4dff'] },
+  { id: 'glass', name: 'Liquid Glass', bg: 'radial-gradient(circle at 20% 25%,#5e8cff,transparent 55%),radial-gradient(circle at 85% 30%,#ff5cb8,transparent 55%),radial-gradient(circle at 55% 95%,#40e0d0,transparent 55%),#1e2444', dots: ['#ffffff', '#9ecbff'] },
+  { id: 'glass-light', name: 'Glass Claro', bg: 'radial-gradient(circle at 20% 25%,#78aaff,transparent 55%),radial-gradient(circle at 85% 30%,#ff96c8,transparent 55%),radial-gradient(circle at 55% 95%,#96ebc8,transparent 55%),#f3f6ff', dots: ['#11162a', '#2f6bff'] },
+  { id: 'neon', name: 'Neon', bg: '#08061a', dots: ['#00f0ff', '#ff2bd6'] },
+  { id: 'dracula', name: 'Dracula', bg: '#282a36', dots: ['#bd93f9', '#ff79c6'] },
+  { id: 'nord', name: 'Nord', bg: '#2e3440', dots: ['#88c0d0', '#81a1c1'] },
+  { id: 'matrix', name: 'Matrix', bg: '#020c06', dots: ['#00ff66', '#7cff00'] },
+  { id: 'sunset', name: 'Pôr do sol', bg: 'linear-gradient(135deg,#2c1228,#7a2a4a)', dots: ['#ff7a59', '#ffb347'] },
+];
+
+const FONTS = [
+  { id: 'default', name: 'Padrão', family: '"Segoe UI Variable Text","Segoe UI",sans-serif' },
+  { id: 'system', name: 'Sistema', family: 'system-ui,sans-serif' },
+  { id: 'manrope', name: 'Manrope', family: '"Manrope Variable"' },
+  { id: 'inter', name: 'Inter', family: '"Inter Variable"' },
+  { id: 'outfit', name: 'Outfit', family: '"Outfit Variable"' },
+  { id: 'sora', name: 'Sora', family: '"Sora Variable"' },
+  { id: 'dm-sans', name: 'DM Sans', family: '"DM Sans Variable"' },
+  { id: 'plus-jakarta-sans', name: 'Plus Jakarta Sans', family: '"Plus Jakarta Sans Variable"' },
+  { id: 'space-grotesk', name: 'Space Grotesk', family: '"Space Grotesk Variable"' },
+  { id: 'geist', name: 'Geist', family: '"Geist Variable"' },
+  { id: 'jetbrains-mono', name: 'JetBrains Mono', family: '"JetBrains Mono Variable",monospace' },
+];
+
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+const resolveTheme = (id) => (id === 'system' ? (darkQuery.matches ? 'dark' : 'light') : id);
+
+function applySettings(s) {
+  state.settings = s;
+  const root = document.documentElement;
+  root.dataset.theme = resolveTheme(s.theme);
+  root.dataset.font = s.font || 'default';
+  if (s.opacity === null || s.opacity === undefined) root.style.removeProperty('--alpha');
+  else root.style.setProperty('--alpha', String(s.opacity));
+  document.body.classList.toggle('solid', s.material === 'none');
+  document.body.classList.toggle('no-anim', !s.animations);
+
+  const L = s.layout || { mode: 'float', edge: 'left', align: 'center', visibility: 'fixed', display: null };
+  document.body.dataset.mode = L.mode;
+  document.body.dataset.edge = L.edge;
+  document.body.dataset.vis = L.visibility;
+  document.body.dataset.align = L.align;
+  settingsEl.dataset.mode = L.mode;
+  syncSeg('lmode', L.mode);
+  syncSeg('ledge', L.edge);
+  syncSeg('lalign', L.align);
+  syncSeg('lvis', L.visibility);
+  const ends = L.edge === 'top' ? ['Esquerda', 'Direita'] : ['Topo', 'Base']; // o alinhamento muda de significado conforme a borda
+  document.querySelector('#lalign [data-v="start"]').textContent = ends[0];
+  document.querySelector('#lalign [data-v="end"]').textContent = ends[1];
+  $('pin').dataset.tip = L.mode === 'dock' && L.visibility === 'ondemand' ? 'Manter expandido (não recolhe ao tirar o mouse)' : 'Manter por cima das outras janelas';
+
+  applyLayout(s.iconSize, s.showLabels);
+  $('iconSize').value = s.iconSize;
+  $('iconSizeOut').textContent = s.iconSize + 'px';
+  $('iconSizeReset').style.visibility = s.iconSize === 58 ? 'hidden' : 'visible';
+  $('labels').checked = s.showLabels;
+  $('pin').setAttribute('aria-pressed', String(s.pinned));
+  $('animations').checked = s.animations;
+  $('blur').checked = s.closeOnBlur;
+  $('remember').checked = s.rememberPosition;
+  $('login').checked = s.launchAtLogin;
+  document.querySelectorAll('#themes .theme').forEach((b) => {
+    const sel = b.dataset.id === s.theme;
+    b.classList.toggle('sel', sel);
+    b.setAttribute('aria-checked', String(sel));
+  });
+  document.querySelectorAll('#fonts .font-opt').forEach((b) => {
+    const sel = b.dataset.id === (s.font || 'default');
+    b.classList.toggle('sel', sel);
+    b.setAttribute('aria-checked', String(sel));
+  });
+  document.querySelectorAll('#material button').forEach((b) => {
+    const sel = b.dataset.v === s.material;
+    b.classList.toggle('sel', sel);
+    b.setAttribute('aria-checked', String(sel));
+  });
+  syncOpacity();
+}
+
+const lay = (patch) => save({ layout: patch }).then(() => refresh({ animate: true }));
+
+function syncSeg(id, value) {
+  document.querySelectorAll(`#${id} button`).forEach((b) => {
+    const sel = b.dataset.v === String(value);
+    b.classList.toggle('sel', sel);
+    b.setAttribute('aria-checked', String(sel));
+  });
+}
+
+// monitores (só aparece quando há mais de um)
+function buildDisplays() {
+  const row = $('lmonRow');
+  const list = state.displays || [];
+  row.hidden = list.length < 2;
+  const cur = state.settings.layout?.display;
+  const wrap = $('lmon');
+  wrap.replaceChildren(...list.map((d) => {
+    const b = document.createElement('button');
+    b.textContent = d.label + (d.primary ? ' ★' : '');
+    b.dataset.v = d.id;
+    const sel = cur === d.id || (cur === null && d.primary);
+    b.classList.toggle('sel', sel);
+    b.setAttribute('role', 'radio');
+    b.addEventListener('click', () => lay({ display: d.primary ? null : d.id }));
+    return b;
+  }));
+}
+
+// tamanho dos ícones e nomes: tudo vira variável CSS e a grade se reorganiza sozinha
+function applyLayout(size, labels) {
+  const root = document.documentElement;
+  root.style.setProperty('--ico', size + 'px');
+  const cico = Math.min(46, Math.max(26, Math.round(size * 0.62))); // ícone do menu compacto acompanha o slider
+  root.style.setProperty('--cico', cico + 'px');
+  root.style.setProperty('--cico-k', String(cico / 58));
+  root.style.setProperty('--ico-k', String(size / 58));
+  root.style.setProperty('--tile-w', (labels ? Math.max(size + 34, 100) : size + 26) + 'px');
+  root.style.setProperty('--row-h', (size + (labels ? 56 : 20)) + 'px');
+  document.body.classList.toggle('no-labels', !labels);
+}
+
+// Tamanho ideal do conteúdo: a largura depende do layout (solta / menu lateral / menu no topo) e a altura,
+// do número de linhas de apps. As colunas são calculadas com a mesma regra do CSS (auto-fill).
+const CONTENT_W = { float: 560, side: 392, top: 800 };
+function contentWidth() {
+  const L = state.settings.layout;
+  if (L.mode !== 'dock') return CONTENT_W.float;
+  return L.edge === 'top' ? CONTENT_W.top : CONTENT_W.side;
+}
+let fitRaf = 0;
+const GUTTER = 290; // espaço ao lado/abaixo da barra compacta, para popovers e dicas
+function fitWindow() {
+  cancelAnimationFrame(fitRaf);
+  fitRaf = requestAnimationFrame(() => {
+    if (state.badge) return; // recolhido: o main mantém o tamanho do badge
+    const L = state.settings.layout;
+    if (document.body.classList.contains('compact')) {
+      // mede a barra sem o limite de tamanho (o main reduz se não couber na tela); offset* ignora transformações
+      content.style.maxWidth = 'none';
+      content.style.maxHeight = 'none';
+      const bw = content.offsetWidth, bh = content.offsetHeight;
+      content.style.maxWidth = '';
+      content.style.maxHeight = '';
+      if (L.edge === 'top') window.arsenal.resize(bh + GUTTER, Math.max(bw, 320));
+      else window.arsenal.resize(Math.max(bh, 340), bw + GUTTER);
+      return;
+    }
+    const w = contentWidth();
+    const css = getComputedStyle(document.documentElement);
+    const tileW = parseFloat(css.getPropertyValue('--tile-w')) || 100;
+    const rowH = parseFloat(css.getPropertyValue('--row-h')) || 114;
+    const cols = Math.max(1, Math.floor((w - 44 + 4) / (tileW + 4)));
+    const rows = Math.max(1, Math.ceil((state.apps.length + (state.recent ? 0 : 1)) / cols));
+    const natural = 112 + rows * (rowH + 8); // barra + abas + linhas + respiro
+    const min = settingsOpen() ? 560 : (L.mode === 'dock' ? 190 : 250);
+    window.arsenal.resize(Math.max(natural, min), w);
+  });
+}
+
+function syncOpacity() {
+  const s = state.settings;
+  const def = parseFloat(getComputedStyle(panel).getPropertyValue('--alpha-base')) || 0.6;
+  const v = s.opacity ?? def;
+  $('opacity').value = Math.round(v * 100);
+  $('opacity').disabled = s.material === 'none';
+  $('opacityOut').textContent = Math.round(v * 100) + '%';
+  $('opacityReset').style.visibility = s.opacity === null ? 'hidden' : 'visible';
+}
+
+async function save(patch) {
+  applySettings(await window.arsenal.setSettings(patch));
+}
+
+function buildSettings() {
+  const wrap = $('themes');
+  for (const t of THEMES) {
+    const b = document.createElement('button');
+    b.className = 'theme';
+    b.dataset.id = t.id;
+    b.setAttribute('role', 'radio');
+    const sw = document.createElement('div');
+    sw.className = 'sw';
+    sw.style.background = t.bg;
+    for (const c of t.dots) { const i = document.createElement('i'); i.style.background = c; sw.appendChild(i); }
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = t.name;
+    b.append(sw, nm);
+    b.addEventListener('click', () => save({ theme: t.id }));
+    wrap.appendChild(b);
+  }
+  for (const f of FONTS) {
+    const b = document.createElement('button');
+    b.className = 'font-opt';
+    b.dataset.id = f.id;
+    b.setAttribute('role', 'radio');
+    b.style.fontFamily = f.family;
+    b.innerHTML = '<span class="fn"></span><span class="fs">Aa Segurança 123</span>';
+    b.querySelector('.fn').textContent = f.name;
+    b.addEventListener('click', () => save({ font: f.id }));
+    $('fonts').appendChild(b);
+  }
+  document.querySelectorAll('#material button').forEach((b) => b.addEventListener('click', () => save({ material: b.dataset.v })));
+  $('opacity').addEventListener('input', (e) => {
+    const v = Number(e.target.value) / 100;
+    document.documentElement.style.setProperty('--alpha', String(v)); // prévia imediata
+    $('opacityOut').textContent = e.target.value + '%';
+  });
+  $('opacity').addEventListener('change', (e) => save({ opacity: Number(e.target.value) / 100 }));
+  $('opacityReset').addEventListener('click', () => save({ opacity: null }));
+  $('iconSize').addEventListener('input', (e) => { // prévia ao vivo enquanto arrasta
+    const v = Number(e.target.value);
+    applyLayout(v, state.settings.showLabels);
+    $('iconSizeOut').textContent = v + 'px';
+    fitWindow();
+  });
+  $('iconSize').addEventListener('change', (e) => save({ iconSize: Number(e.target.value) }));
+  $('iconSizeReset').addEventListener('click', () => save({ iconSize: 58 }).then(fitWindow));
+  $('labels').addEventListener('change', (e) => save({ showLabels: e.target.checked }).then(fitWindow));
+  for (const [id, key] of [['lmode', 'mode'], ['ledge', 'edge'], ['lalign', 'align'], ['lvis', 'visibility']]) {
+    document.querySelectorAll(`#${id} button`).forEach((b) => b.addEventListener('click', () => lay({ [key]: b.dataset.v })));
+  }
+  $('detect').append(icon('download', 14), document.createTextNode('Detectar instalados'));
+  $('blur').addEventListener('change', (e) => save({ closeOnBlur: e.target.checked }));
+  $('animations').addEventListener('change', (e) => save({ animations: e.target.checked }));
+  $('remember').addEventListener('change', (e) => save({ rememberPosition: e.target.checked }));
+  $('login').addEventListener('change', (e) => save({ launchAtLogin: e.target.checked }));
+  $('badge').append(icon('layout-grid', 24, 1.8));
+  $('center').addEventListener('click', () => { window.arsenal.center(); toast('Janela centralizada'); });
+}
+
+function setSettingsOpen(open) {
+  hidePopover();
+  hideTip();
+  settingsEl.classList.toggle('open', open);
+  settingsEl.setAttribute('aria-hidden', String(!open));
+  settingsEl.inert = !open;
+  $('gear').setAttribute('aria-pressed', String(open));
+  syncCompact();
+  if (open) syncOpacity();
+  fitWindow();
+}
+const settingsOpen = () => settingsEl.classList.contains('open');
+
+darkQuery.addEventListener('change', () => { if (state.settings.theme === 'system') applySettings(state.settings); });
+
+// ---------- barra superior ----------
+$('gear').addEventListener('click', () => setSettingsOpen(!settingsOpen()));
+$('pin').addEventListener('click', () => save({ pinned: !state.settings.pinned }));
+
+
+// ---------- menu lateral sob demanda: badge <-> menu ----------
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const onDemandOpen = () => state.settings.layout.mode === 'dock' && state.settings.layout.visibility === 'ondemand' && !state.badge;
+let badgeTimer;
+let collapseTimer;
+$('badge').addEventListener('mouseenter', () => { clearTimeout(badgeTimer); badgeTimer = setTimeout(() => window.arsenal.expand(false), 140); });
+$('badge').addEventListener('mouseleave', () => clearTimeout(badgeTimer));
+$('badge').addEventListener('click', () => { clearTimeout(badgeTimer); window.arsenal.expand(true); });
+
+// não recolhe enquanto o usuário está no meio de algo
+const collapseBlocked = () => state.settings.pinned || settingsOpen() || popEl.classList.contains('show') || dragIndex >= 0 || !!document.querySelector('.name-edit, .tab input');
+async function collapseNow() {
+  clearTimeout(collapseTimer);
+  if (animOn()) { content.classList.add('leaving'); await sleep(150); }
+  await window.arsenal.collapse();
+}
+content.addEventListener('mouseenter', () => clearTimeout(collapseTimer));
+content.addEventListener('mouseleave', () => {
+  if (!onDemandOpen()) return;
+  clearTimeout(collapseTimer);
+  collapseTimer = setTimeout(() => { if (onDemandOpen() && !collapseBlocked()) collapseNow(); }, 650);
+});
+// "fechar" no modo sob demanda apenas recolhe para o badge
+const closeWindow = () => (onDemandOpen() ? collapseNow() : window.arsenal.hide());
+$('close').addEventListener('click', closeWindow);
+
+// reflexo do Liquid Glass seguindo o mouse
+let rafMove = 0;
+panel.addEventListener('mousemove', (e) => {
+  if (rafMove) return;
+  rafMove = requestAnimationFrame(() => {
+    rafMove = 0;
+    panel.style.setProperty('--mx', e.clientX + 'px');
+    panel.style.setProperty('--my', e.clientY + 'px');
+  });
+});
+
+// ---------- abas (pastas): inativas só com ícone, a ativa mostra nome e contagem ----------
+// As abas NÃO são recriadas a cada troca: os mesmos elementos só mudam de classe, assim a
+// transição CSS (o "badge" expandindo e o anterior recolhendo) acontece de verdade.
+function tabButton(folder) {
+  const b = document.createElement('button');
+  b.dataset.id = folder.id;
+  b.append(icon(folder.icon || 'folder', 15));
+  b.dataset.icon = folder.icon || 'folder';
+  b.insertAdjacentHTML('beforeend', '<span class="lw"><span class="label"></span></span><span class="cw"><span class="count"></span></span>');
+  b._f = folder; // sempre a versão mais recente (updateTab troca)
+
+  b.addEventListener('click', async () => {
+    const id = b._f.id;
+    if (id === state.active) return;
+    state.active = id; // atualização imediata: a animação começa no mesmo instante do clique
+    syncTabs();
+    await window.arsenal.selectFolder(id);
+    refresh({ animate: true });
+  });
+  b.addEventListener('dblclick', () => { if (!b._f.special) startRename(b._f.id); });
+  b.addEventListener('contextmenu', (e) => { e.preventDefault(); openFolderPopover(b, b._f); });
+
+  // soltar um app sobre a aba move o app para essa pasta
+  b.addEventListener('dragover', (e) => { if (dragAppId && !b._f.special && b._f.id !== state.active) { e.preventDefault(); b.classList.add('over'); } });
+  b.addEventListener('dragleave', () => b.classList.remove('over'));
+  b.addEventListener('drop', async (e) => {
+    if (!dragAppId || b._f.special) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const id = dragAppId;
+    dragAppId = null;
+    dragIndex = -1;
+    const dest = await window.arsenal.moveApp(id, b._f.id);
+    if (dest) toast(`Movido para "${dest}"`);
+    refresh();
+  });
+  updateTab(b, folder);
+  return b;
+}
+
+function updateTab(b, folder) {
+  b._f = folder;
+  const active = folder.id === state.active;
+  b.className = 'tab' + (active ? ' active' : '') + (b.classList.contains('pop') ? ' pop' : '');
+  const label = b.querySelector('.label');
+  if (!label.querySelector('input')) label.textContent = folder.name; // não atrapalha uma edição em andamento
+  b.querySelector('.count').textContent = folder.count;
+  if ((folder.icon || 'folder') !== b.dataset.icon) {
+    b.dataset.icon = folder.icon || 'folder';
+    b.querySelector('svg').replaceWith(icon(b.dataset.icon, 15));
+  }
+  if (active) delete b.dataset.tip; else b.dataset.tip = `${folder.name} · ${folder.count}`;
+}
+
+// reconcilia as abas existentes (por id) em vez de recriar; só mexe na ordem quando precisa
+function syncTabs() {
+  const existing = new Map([...tabsEl.querySelectorAll('.tab[data-id]')].map((t) => [t.dataset.id, t]));
+  const order = state.folders.map((f) => {
+    const cur = existing.get(f.id);
+    existing.delete(f.id);
+    if (cur) { updateTab(cur, f); return cur; }
+    const fresh = tabButton(f);
+    if (f.id === popFolderId) fresh.classList.add('pop');
+    return fresh;
+  });
+  existing.forEach((t) => t.remove());
+  order.push(tabsEl.querySelector('.tab.plus') || plusTab());
+  let ref = tabsEl.firstElementChild;
+  for (const el of order) { if (el === ref) ref = ref.nextElementSibling; else tabsEl.insertBefore(el, ref); }
+  revealActiveTab();
+}
+
+function plusTab() {
+  const b = document.createElement('button');
+  b.className = 'tab plus';
+  b.dataset.tip = 'Nova pasta';
+  b.setAttribute('aria-label', 'Nova pasta');
+  b.append(icon('plus', 14, 2.2));
+  b.addEventListener('click', async () => {
+    const id = await window.arsenal.createFolder();
+    popFolderId = id;
+    await refresh({ animate: true });
+    popFolderId = null;
+    setTimeout(() => startRename(id), animOn() ? 260 : 0);
+  });
+  return b;
+}
+
+grid.addEventListener('wheel', (e) => { // barra horizontal: a roda rola para o lado
+  if (document.body.classList.contains('compact') && state.settings.layout.edge === 'top' && e.deltaY) { grid.scrollLeft += e.deltaY; e.preventDefault(); }
+}, { passive: false });
+tabsEl.addEventListener('wheel', (e) => { if (e.deltaY) { tabsEl.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+
+// rola só a lista de abas (scrollIntoView rolaria também o painel e empurraria o cabeçalho para fora)
+function revealActiveTab() {
+  const el = tabsEl.querySelector('.tab.active');
+  if (!el) return;
+  const left = el.offsetLeft - (tabsEl.clientWidth - el.offsetWidth) / 2;
+  tabsEl.scrollTo({ left: Math.max(0, left), behavior: animOn() ? 'smooth' : 'auto' });
+}
+
+async function startRename(id) {
+  const f = state.folders.find((x) => x.id === id);
+  if (!f || f.special) return;
+  if (isCompact()) { // barra só de ícones: não há rótulo para editar, usa o popover
+    const tab = tabsEl.querySelector(`.tab[data-id="${id}"]`);
+    if (tab) openRenamePopover(tab, f.name, 24, (v) => window.arsenal.renameFolder(id, v));
+    return;
+  }
+  if (id !== state.active) { await window.arsenal.selectFolder(id); await refresh(); }
+  const tab = tabsEl.querySelector(`.tab[data-id="${id}"]`);
+  if (!tab) return;
+  hideTip();
+  const label = tab.querySelector('.label');
+  const old = label.textContent;
+  const input = document.createElement('input');
+  input.value = old;
+  input.maxLength = 24;
+  input.spellcheck = false;
+  label.replaceChildren(input);
+  input.focus({ preventScroll: true });
+  input.select();
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    let name = old;
+    if (save && input.value.trim() && input.value.trim() !== old) name = (await window.arsenal.renameFolder(id, input.value)) || old;
+    label.textContent = name; // tira o <input>: updateTab não mexe no rótulo enquanto há edição
+    refresh();
+  };
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') finish(true);
+    if (e.key === 'Escape') finish(false);
+  });
+  input.addEventListener('blur', () => finish(true));
+  input.addEventListener('click', (e) => e.stopPropagation());
+}
+
+// ---------- renomear app (popover ou F2) ----------
+function startRenameApp(id) {
+  const t = grid.querySelector(`.tile[data-id="${id}"]`);
+  if (!t) return;
+  if (isCompact()) {
+    const a = state.apps.find((x) => x.id === id);
+    if (a) openRenamePopover(t, a.name, 40, (v) => window.arsenal.renameApp(id, v));
+    return;
+  }
+  hidePopover();
+  const nameEl = t.querySelector('.name');
+  const old = nameEl.textContent;
+  t.draggable = false;
+  t.classList.add('renaming');
+  const input = document.createElement('input');
+  input.className = 'name-edit';
+  input.value = old;
+  input.maxLength = 40;
+  input.spellcheck = false;
+  nameEl.replaceChildren(input);
+  input.focus({ preventScroll: true });
+  input.select();
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    if (save && input.value.trim() && input.value.trim() !== old) await window.arsenal.renameApp(id, input.value);
+    await refresh();
+    grid.querySelector(`.tile[data-id="${id}"]`)?.focus({ preventScroll: true });
+  };
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') finish(true);
+    if (e.key === 'Escape') finish(false);
+  });
+  input.addEventListener('blur', () => finish(true));
+  input.addEventListener('click', (e) => e.stopPropagation());
+  input.addEventListener('mousedown', (e) => e.stopPropagation());
+}
+
+// ---------- ícones dos apps ----------
+function tile(app, index) {
+  const b = document.createElement('div');
+  b.className = 'tile' + (app.missing ? ' missing' : '');
+  b.dataset.id = app.id;
+  b.tabIndex = 0;
+  b.setAttribute('role', 'button');
+  b.setAttribute('aria-label', app.name);
+  b.style.setProperty('--i', index);
+  b.draggable = !state.recent; // Recentes é ordenada por uso, não se reordena
+
+  const ico = document.createElement('div');
+  ico.className = 'ico';
+  if (app.icon) {
+    const img = document.createElement('img');
+    img.src = app.icon;
+    img.alt = '';
+    ico.appendChild(img);
+  } else {
+    ico.classList.add('letter');
+    ico.style.background = `linear-gradient(145deg, hsl(${hue(app.name)} 55% 48%), hsl(${(hue(app.name) + 40) % 360} 55% 34%))`;
+    ico.textContent = app.name.trim().slice(0, 1).toUpperCase();
+  }
+  const name = document.createElement('span');
+  name.className = 'name';
+  name.textContent = app.name;
+  b.append(ico, name);
+  if (app.missing) b.dataset.tip = 'Arquivo não encontrado: o programa foi movido ou desinstalado';
+
+  b.addEventListener('click', () => launch(app.id));
+  b.addEventListener('keydown', (e) => {
+    if (e.target !== b) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); launch(app.id); }
+  });
+
+  // passar o mouse (ou botão direito) mostra as ações, como o menu de contexto do iOS
+  b.addEventListener('mouseenter', () => {
+    clearTimeout(popTimer);
+    if (dragIndex >= 0 || b.classList.contains('renaming') || settingsOpen()) return;
+    popTimer = setTimeout(() => openAppPopover(b, app), popAnchor ? 110 : 480);
+  });
+  b.addEventListener('mouseleave', scheduleHidePopover);
+  b.addEventListener('contextmenu', (e) => { e.preventDefault(); openAppPopover(b, app); });
+
+  b.addEventListener('dragstart', (e) => {
+    hidePopover();
+    dragIndex = index;
+    dragAppId = app.id;
+    e.dataTransfer.setData('text/x-arsenal', app.id);
+    e.dataTransfer.effectAllowed = 'move';
+    requestAnimationFrame(() => b.classList.add('dragging'));
+  });
+  b.addEventListener('dragend', () => { dragIndex = -1; dragAppId = null; render(); });
+  b.addEventListener('dragover', (e) => { if (dragIndex >= 0) { e.preventDefault(); b.classList.add('over'); } });
+  b.addEventListener('dragleave', () => b.classList.remove('over'));
+  b.addEventListener('drop', async (e) => {
+    if (dragIndex < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const from = dragIndex;
+    dragIndex = -1;
+    dragAppId = null;
+    await window.arsenal.reorder(from, index);
+    refresh();
+  });
+  return b;
+}
+
+function addTile(index) {
+  const b = document.createElement('div');
+  b.className = 'tile add';
+  b.tabIndex = 0;
+  b.setAttribute('role', 'button');
+  b.setAttribute('aria-label', 'Adicionar aplicativo');
+  b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } });
+  b.style.setProperty('--i', index);
+  b.innerHTML = '<div class="ico"></div><span class="name">Adicionar</span>';
+  b.querySelector('.ico').appendChild(icon('plus', 24, 1.6)); // o tamanho real vem do CSS (acompanha o slider de ícones)
+  b.dataset.tip = 'Adicionar um aplicativo (.exe, .lnk, .bat…)';
+  b.addEventListener('click', async () => {
+    const n = await window.arsenal.pick();
+    if (n) { toast(`${n} adicionado(s)`); refresh({ animate: true }); }
+  });
+  return b;
+}
+
+function emptyRecent() {
+  const d = document.createElement('div');
+  d.className = 'empty';
+  d.append(icon('rotate-ccw-clock', 34, 1.5), document.createTextNode('Nada por aqui ainda. Os apps que você abrir aparecem nesta pasta.'));
+  return d;
+}
+
+function render(animate = false) {
+  hidePopover();
+  hideTip();
+  syncTabs();
+  const tiles = state.apps.map(tile);
+  if (!state.recent) tiles.push(addTile(state.apps.length));
+  else if (!state.apps.length) tiles.push(emptyRecent());
+  if (animate && animOn()) {
+    tiles.forEach((t) => t.classList.add('in'));
+    setTimeout(() => tiles.forEach((t) => t.classList.remove('in')), 450 + tiles.length * 32);
+  }
+  grid.replaceChildren(...tiles);
+  fitWindow();
+}
+
+async function refresh({ animate = false } = {}) {
+  const s = await window.arsenal.state();
+  state = s;
+  applySettings(s.settings);
+  document.body.classList.toggle('clear', !!s.windowClear);
+  document.documentElement.style.setProperty('--m', (s.margin || 0) + 'px');
+  document.body.classList.toggle('badge', !!s.badge);
+  if (s.badge) content.classList.remove('leaving', 'enter');
+  syncCompact();
+  buildDisplays();
+  $('version').textContent = 'v' + s.version;
+  render(animate);
+  return state;
+}
+
+async function launch(id) {
+  const err = await window.arsenal.launch(id);
+  if (err) toast(err);
+}
+
+// detectar instalados (vão para a pasta ativa)
+$('detect').addEventListener('click', async () => {
+  const n = await window.arsenal.detect();
+  toast(n ? `${n} aplicativo(s) encontrado(s)` : 'Nada novo encontrado no Menu Iniciar');
+  if (n) refresh({ animate: true });
+});
+
+// arrastar arquivos de fora
+let depth = 0;
+const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+window.addEventListener('dragenter', (e) => { if (hasFiles(e)) { depth++; dropzone.classList.add('on'); } });
+window.addEventListener('dragleave', (e) => { if (hasFiles(e) && --depth <= 0) { depth = 0; dropzone.classList.remove('on'); } });
+window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener('drop', async (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  depth = 0;
+  dropzone.classList.remove('on');
+  const n = await window.arsenal.dropFiles(e.dataTransfer.files);
+  toast(n ? `${n} adicionado(s)` : 'Use arquivos .exe, .lnk, .bat, .cmd ou .jar');
+  if (n) refresh({ animate: true });
+});
+
+// clicar fora do popover fecha o popover
+document.addEventListener('mousedown', (e) => { if (!popEl.contains(e.target) && !e.target.closest?.('.tile, .tab')) hidePopover(); });
+
+// teclado: Esc fecha (popover → configurações → janela); Ctrl+Tab / Ctrl+1..9 trocam de pasta; Ctrl+, abre configurações; F2 renomeia
+window.addEventListener('keydown', async (e) => {
+  if (e.key === 'F2') {
+    e.preventDefault();
+    const t = document.activeElement?.closest?.('.tile[data-id]');
+    return t ? startRenameApp(t.dataset.id) : startRename(state.active);
+  }
+  if (e.key === 'Escape') {
+    if (popEl.classList.contains('show')) return hidePopover();
+    return settingsOpen() ? setSettingsOpen(false) : closeWindow();
+  }
+  if (e.ctrlKey && e.key === ',') { e.preventDefault(); return setSettingsOpen(!settingsOpen()); }
+  const ids = state.folders.map((f) => f.id);
+  let target = null;
+  if (e.ctrlKey && e.key === 'Tab') {
+    const i = ids.indexOf(state.active);
+    target = ids[(i + (e.shiftKey ? -1 : 1) + ids.length) % ids.length];
+  } else if (e.ctrlKey && /^[1-9]$/.test(e.key)) {
+    target = ids[Number(e.key) - 1];
+  }
+  if (target) { e.preventDefault(); await window.arsenal.selectFolder(target); refresh({ animate: true }); }
+});
+
+// animação de abrir / fechar a janela
+window.arsenal.on('shown', (animate) => {
+  content.classList.remove('leaving', 'enter');
+  if (animate && animOn()) { void content.offsetWidth; content.classList.add('enter'); }
+  setSettingsOpen(false);
+  refresh({ animate });
+});
+window.arsenal.on('dock-state', async (open) => {
+  content.classList.remove('leaving', 'enter');
+  await refresh({ animate: open });
+  if (open && animOn()) { void content.offsetWidth; content.classList.add('enter'); }
+});
+window.arsenal.on('will-hide', () => { hidePopover(); hideTip(); if (animOn()) content.classList.add('leaving'); });
+
+hydrateIcons(); // ícones do Lucide que estão no HTML
+buildSettings();
+refresh({ animate: true });

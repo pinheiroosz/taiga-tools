@@ -1,0 +1,19 @@
+# dependências e saída do build
+node_modules/
+dist/
+
+# ambiente e segredos
+.env
+.env.*
+*.pem
+*.pfx
+
+# logs e temporários
+*.log
+npm-debug.log*
+*.tmp
+Thumbs.db
+.DS_Store
+
+# configuração local do Claude Code
+.claude/
