@@ -21,7 +21,7 @@ contextBridge.exposeInMainWorld('arsenal', {
   clearRecent: () => ipcRenderer.invoke('recent:clear'),
   setClickThrough: (v) => ipcRenderer.invoke('win:clickthrough', !!v),
   restoreApp: (snap) => ipcRenderer.invoke('apps:restore', snap),
-  resize: (h, w) => ipcRenderer.invoke('win:resize', h, w),
+  resize: (h, w, opts) => ipcRenderer.invoke('win:resize', h, w, opts),
   hide: () => ipcRenderer.invoke('win:hide'),
   settingsSession: (open, section) => ipcRenderer.invoke('ui:settings', !!open, section),
   setSection: (section) => ipcRenderer.invoke('ui:section', section),

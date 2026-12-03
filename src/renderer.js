@@ -9,13 +9,21 @@ const settingsEl = $('settings');
 const popEl = $('popover');
 const tipEl = $('tooltip');
 
-let state = { active: null, folders: [], apps: [], settings: { iconSize: 58, showLabels: true, theme: 'glass', material: 'acrylic', opacity: null, animations: true, rememberPosition: true, pinned: false, closeOnBlur: false, launchAtLogin: false, layout: { mode: 'float', edge: 'left', align: 'center', visibility: 'fixed', display: null } }, badge: false, displays: [], recent: false, layoutNow: null, settingsSession: false, uiSection: 'theme' };
+let state = { active: null, folders: [], apps: [], settings: { iconSize: 58, fontScale: 1, showLabels: true, theme: 'glass', material: 'acrylic', opacity: null, animations: true, rememberPosition: true, pinned: false, closeOnBlur: false, launchAtLogin: false, layout: { mode: 'float', edge: 'left', align: 'center', visibility: 'fixed', display: null } }, badge: false, displays: [], recent: false, layoutNow: null, settingsSession: false, uiSection: 'theme' };
 let dragIndex = -1;
 let dragAppId = null;
 let popFolderId = null;
 let toastTimer;
 
 const animOn = () => state.settings.animations && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+// fade de abertura no painel (e não no #content): assim o backdrop-filter dos badges continua vendo o fundo colorido
+function fadePanel() {
+  panel.classList.remove('fadein');
+  void panel.offsetWidth;
+  panel.classList.add('fadein');
+  setTimeout(() => panel.classList.remove('fadein'), 400);
+}
+
 const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 
 // ---------- menu lateral compacto ----------
@@ -312,7 +320,10 @@ function applySettings(s) {
   document.querySelector('#lalign [data-v="end"]').textContent = ends[1];
   $('pin').dataset.tip = N.mode === 'dock' && N.visibility === 'ondemand' ? 'Manter expandido (não recolhe ao tirar o mouse)' : 'Manter por cima das outras janelas';
 
-  applyLayout(s.iconSize, s.showLabels);
+  applyLayout(s.iconSize, s.showLabels, s.fontScale || 1);
+  $('fontScale').value = Math.round((s.fontScale || 1) * 100);
+  $('fontScaleOut').textContent = Math.round((s.fontScale || 1) * 100) + '%';
+  $('fontScaleReset').style.visibility = (s.fontScale || 1) === 1 ? 'hidden' : 'visible';
   $('iconSize').value = s.iconSize;
   $('iconSizeOut').textContent = s.iconSize + 'px';
   $('iconSizeReset').style.visibility = s.iconSize === 58 ? 'hidden' : 'visible';
@@ -374,7 +385,7 @@ function buildDisplays() {
 }
 
 // tamanho dos ícones e nomes: tudo vira variável CSS e a grade se reorganiza sozinha
-function applyLayout(size, labels) {
+function applyLayout(size, labels, fs = state.settings.fontScale || 1) {
   const root = document.documentElement;
   root.style.setProperty('--ico', size + 'px');
   const cico = Math.min(46, Math.max(26, Math.round(size * 0.62))); // ícone do menu compacto acompanha o slider
@@ -382,7 +393,8 @@ function applyLayout(size, labels) {
   root.style.setProperty('--cico-k', String(cico / 58));
   root.style.setProperty('--ico-k', String(size / 58));
   root.style.setProperty('--tile-w', (labels ? Math.max(size + 34, 100) : size + 26) + 'px');
-  root.style.setProperty('--row-h', (size + (labels ? 56 : 20)) + 'px');
+  root.style.setProperty('--fs', String(fs));
+  root.style.setProperty('--row-h', (size + (labels ? 27 + Math.round(29 * fs) : 20)) + 'px'); // nome do app: até 2 linhas
   document.body.classList.toggle('no-labels', !labels);
 }
 
@@ -394,24 +406,58 @@ function contentWidth() {
   if (L.mode !== 'dock') return CONTENT_W.float;
   return L.edge === 'top' ? CONTENT_W.top : CONTENT_W.side;
 }
+// ---- barra compacta (menu lateral): a altura/largura da barra ANIMA quando a quantidade de itens muda ----
+// A janela é transparente e maior que a barra; por isso ela muda de tamanho de uma vez (invisível) e a própria barra
+// faz a transição, saindo do tamanho atual para o novo (técnica FLIP).
+let barSize = null; // tamanho da barra na última medição
+let barAnim = 0;    // transição em andamento
+const barWindow = (L, w, h) => (L.edge === 'top' ? [h + GUTTER, Math.max(w, 320)] : [Math.max(h, 340), w + GUTTER]);
+function fitCompactBar(L) {
+  // tamanho atual (se uma transição está no meio, parte do tamanho que a barra tem agora)
+  const cur = barAnim ? { w: content.offsetWidth, h: content.offsetHeight } : barSize;
+  content.style.transition = '';
+  content.style.width = '';
+  content.style.height = '';
+  // mede o tamanho natural sem o limite de tamanho (o main reduz se não couber na tela); offset* ignora transformações
+  content.style.maxWidth = 'none';
+  content.style.maxHeight = 'none';
+  const bw = content.offsetWidth, bh = content.offsetHeight;
+  content.style.maxWidth = '';
+  content.style.maxHeight = '';
+  const token = ++barAnim;
+  barSize = { w: bw, h: bh };
+  const changed = cur && (Math.abs(cur.w - bw) > 2 || Math.abs(cur.h - bh) > 2);
+  if (!changed || !animOn()) {
+    barAnim = 0;
+    window.arsenal.resize(...barWindow(L, bw, bh), { instant: true });
+    return;
+  }
+  content.style.width = cur.w + 'px'; // começa no tamanho de agora...
+  content.style.height = cur.h + 'px';
+  window.arsenal.resize(...barWindow(L, Math.max(cur.w, bw), Math.max(cur.h, bh)), { instant: true }); // janela já cabe nos dois
+  void content.offsetWidth;
+  content.style.transition = 'width .3s cubic-bezier(.3, 1, .4, 1), height .3s cubic-bezier(.3, 1, .4, 1)';
+  content.style.width = bw + 'px'; // ...e vai até o novo
+  content.style.height = bh + 'px';
+  setTimeout(() => {
+    if (token !== barAnim) return; // outra medição assumiu
+    barAnim = 0;
+    content.style.transition = '';
+    content.style.width = '';
+    content.style.height = '';
+    window.arsenal.resize(...barWindow(L, bw, bh), { instant: true }); // agora a janela encolhe até o tamanho final
+  }, 340);
+}
+
 let fitRaf = 0;
 const GUTTER = 290; // espaço ao lado/abaixo da barra compacta, para popovers e dicas
 function fitWindow() {
   cancelAnimationFrame(fitRaf);
   fitRaf = requestAnimationFrame(() => {
-    if (state.badge) return; // recolhido: o main mantém o tamanho do badge
+    if (state.badge) { barSize = null; return; } // recolhido: o main mantém o tamanho do badge
     const L = nowLayout();
-    if (document.body.classList.contains('compact')) {
-      // mede a barra sem o limite de tamanho (o main reduz se não couber na tela); offset* ignora transformações
-      content.style.maxWidth = 'none';
-      content.style.maxHeight = 'none';
-      const bw = content.offsetWidth, bh = content.offsetHeight;
-      content.style.maxWidth = '';
-      content.style.maxHeight = '';
-      if (L.edge === 'top') window.arsenal.resize(bh + GUTTER, Math.max(bw, 320));
-      else window.arsenal.resize(Math.max(bh, 340), bw + GUTTER);
-      return;
-    }
+    if (document.body.classList.contains('compact')) { fitCompactBar(L); return; }
+    barSize = null;
     const w = contentWidth();
     const css = getComputedStyle(document.documentElement);
     const tileW = parseFloat(css.getPropertyValue('--tile-w')) || 100;
@@ -462,7 +508,7 @@ function buildSettings() {
     b.dataset.id = f.id;
     b.setAttribute('role', 'radio');
     b.style.fontFamily = f.family;
-    b.innerHTML = '<span class="fn"></span><span class="fs">Aa Segurança 123</span>';
+    b.innerHTML = '<span class="fn"></span><span class="fs">Hello, World! 123</span>';
     b.querySelector('.fn').textContent = f.name;
     b.addEventListener('click', () => save({ font: f.id }));
     $('fonts').appendChild(b);
@@ -475,6 +521,14 @@ function buildSettings() {
   });
   $('opacity').addEventListener('change', (e) => save({ opacity: Number(e.target.value) / 100 }));
   $('opacityReset').addEventListener('click', () => save({ opacity: null }));
+  $('fontScale').addEventListener('input', (e) => { // prévia ao vivo enquanto arrasta
+    const v = Number(e.target.value) / 100;
+    applyLayout(state.settings.iconSize, state.settings.showLabels, v);
+    $('fontScaleOut').textContent = e.target.value + '%';
+    fitWindow();
+  });
+  $('fontScale').addEventListener('change', (e) => save({ fontScale: Number(e.target.value) / 100 }).then(fitWindow));
+  $('fontScaleReset').addEventListener('click', () => save({ fontScale: 1 }).then(fitWindow));
   $('iconSize').addEventListener('input', (e) => { // prévia ao vivo enquanto arrasta
     const v = Number(e.target.value);
     applyLayout(v, state.settings.showLabels);
@@ -509,10 +563,11 @@ function selectSection(id, notify = true) {
     const sel = b.dataset.s === id;
     b.classList.toggle('sel', sel);
     b.setAttribute('aria-selected', String(sel));
+    if (sel) delete b.dataset.tip; else b.dataset.tip = b.querySelector('.label').textContent; // inativas: só o ícone + dica
   });
   document.querySelectorAll('.spane').forEach((p) => p.classList.toggle('active', p.dataset.s === id));
   $('sbody').scrollTop = 0;
-  if (id === 'bg') syncOpacity();
+  if (id === 'theme') syncOpacity();
   if (notify) window.arsenal.setSection(id);
 }
 
@@ -1071,14 +1126,14 @@ window.addEventListener('keydown', async (e) => {
 // animação de abrir / fechar a janela
 window.arsenal.on('shown', (animate) => {
   content.classList.remove('leaving', 'enter');
-  if (animate && animOn()) { void content.offsetWidth; content.classList.add('enter'); }
+  if (animate && animOn()) { void content.offsetWidth; content.classList.add('enter'); fadePanel(); }
   setSettingsOpen(false);
   refresh({ animate });
 });
 window.arsenal.on('dock-state', async (open) => {
   content.classList.remove('leaving', 'enter');
   await refresh({ animate: open });
-  if (open && animOn()) { void content.offsetWidth; content.classList.add('enter'); }
+  if (open && animOn()) { void content.offsetWidth; content.classList.add('enter'); fadePanel(); }
 });
 window.arsenal.on('will-hide', () => { hidePopover(); hideTip(); if (animOn()) content.classList.add('leaving'); });
 

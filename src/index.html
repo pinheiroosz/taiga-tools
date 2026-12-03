@@ -38,13 +38,12 @@
 
     <section id="settings" aria-hidden="true" inert>
       <nav id="snav" role="tablist" aria-label="Seções das configurações">
-        <button role="tab" data-s="theme"><i data-icon="palette" data-size="14"></i><span>Tema</span></button>
-        <button role="tab" data-s="font"><i data-icon="type" data-size="14"></i><span>Fonte</span></button>
-        <button role="tab" data-s="layout"><i data-icon="layout-dashboard" data-size="14"></i><span>Layout</span></button>
-        <button role="tab" data-s="icons"><i data-icon="shapes" data-size="14"></i><span>Ícones</span></button>
-        <button role="tab" data-s="bg"><i data-icon="layers" data-size="14"></i><span>Fundo da Janela</span></button>
-        <button role="tab" data-s="apps"><i data-icon="app-window" data-size="14"></i><span>Aplicativos</span></button>
-        <button role="tab" data-s="keys"><i data-icon="keyboard" data-size="14"></i><span>Atalhos e Dicas</span></button>
+        <button role="tab" data-s="theme" data-tip="Tema"><i data-icon="palette" data-size="18"></i><span class="lw"><span class="label">Tema</span></span></button>
+        <button role="tab" data-s="font" data-tip="Fonte"><i data-icon="type" data-size="18"></i><span class="lw"><span class="label">Fonte</span></span></button>
+        <button role="tab" data-s="layout" data-tip="Layout"><i data-icon="layout-dashboard" data-size="18"></i><span class="lw"><span class="label">Layout</span></span></button>
+        <button role="tab" data-s="icons" data-tip="Ícones"><i data-icon="shapes" data-size="18"></i><span class="lw"><span class="label">Ícones</span></span></button>
+        <button role="tab" data-s="apps" data-tip="Aplicativos"><i data-icon="app-window" data-size="18"></i><span class="lw"><span class="label">Aplicativos</span></span></button>
+        <button role="tab" data-s="keys" data-tip="Atalhos e Dicas"><i data-icon="keyboard" data-size="18"></i><span class="lw"><span class="label">Atalhos e Dicas</span></span></button>
       </nav>
 
       <div id="sbody">
@@ -52,11 +51,31 @@
         <div class="spane" data-s="theme" role="tabpanel">
           <p class="note">O tema escolhido é salvo automaticamente e vira o padrão: o Arsenal sempre abre com ele.</p>
           <div id="themes" role="radiogroup" aria-label="Tema"></div>
+
+          <h3>Fundo da janela</h3>
+          <div class="seg" id="material" role="radiogroup" aria-label="Efeito de fundo">
+            <button data-v="clear" role="radio" data-tip="Janela transparente: dá para ver o que está atrás do Arsenal">Vidro</button>
+            <button data-v="acrylic" role="radio">Acrílico</button>
+            <button data-v="mica" role="radio">Mica</button>
+            <button data-v="none" role="radio">Sólido</button>
+          </div>
+          <p class="note" id="matNote"></p>
+          <div class="row">
+            <label for="opacity">Opacidade do painel</label>
+            <div class="slider"><input type="range" id="opacity" min="20" max="100" step="1"><output id="opacityOut"></output><button id="opacityReset" class="link" data-tip="Voltar ao padrão do tema">padrão</button></div>
+          </div>
+
+          <h3>Interface</h3>
           <div class="row"><label for="animations">Animações<span class="sub">Abrir/fechar, trocar de pasta, popovers e ícones entrando.</span></label><input type="checkbox" class="switch" id="animations"></div>
         </div>
 
         <!-- Fonte -->
         <div class="spane" data-s="font" role="tabpanel">
+          <div class="row">
+            <label for="fontScale">Tamanho do texto<span class="sub">Vale para o app inteiro: nomes, abas, popovers e configurações.</span></label>
+            <div class="slider"><input type="range" id="fontScale" min="80" max="140" step="5"><output id="fontScaleOut"></output><button id="fontScaleReset" class="link" data-tip="Voltar ao tamanho padrão">padrão</button></div>
+          </div>
+          <h3>Fonte</h3>
           <div id="fonts" role="radiogroup" aria-label="Fonte"></div>
         </div>
 
@@ -107,21 +126,6 @@
             <div class="slider"><input type="range" id="iconSize" min="36" max="96" step="2"><output id="iconSizeOut"></output><button id="iconSizeReset" class="link" data-tip="Voltar ao tamanho padrão">padrão</button></div>
           </div>
           <div class="row"><label for="labels">Mostrar nome dos apps<span class="sub">No menu lateral compacto os nomes ficam sempre ocultos.</span></label><input type="checkbox" class="switch" id="labels"></div>
-        </div>
-
-        <!-- Fundo da janela -->
-        <div class="spane" data-s="bg" role="tabpanel">
-          <div class="seg" id="material" role="radiogroup" aria-label="Efeito de fundo">
-            <button data-v="clear" role="radio" data-tip="Janela transparente: dá para ver o que está atrás do Arsenal">Vidro</button>
-            <button data-v="acrylic" role="radio">Acrílico</button>
-            <button data-v="mica" role="radio">Mica</button>
-            <button data-v="none" role="radio">Sólido</button>
-          </div>
-          <p class="note" id="matNote"></p>
-          <div class="row">
-            <label for="opacity">Opacidade do painel</label>
-            <div class="slider"><input type="range" id="opacity" min="20" max="100" step="1"><output id="opacityOut"></output><button id="opacityReset" class="link" data-tip="Voltar ao padrão do tema">padrão</button></div>
-          </div>
         </div>
 
         <!-- Aplicativos -->

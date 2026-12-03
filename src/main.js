@@ -16,6 +16,7 @@ const DEFAULT_SETTINGS = {
   material: 'acrylic',     // acrylic | mica | none
   opacity: null,           // null = padrão do tema; ou 0.2–1
   font: 'default',         // default | system | manrope | inter | outfit | sora | dm-sans | plus-jakarta-sans | space-grotesk | geist | jetbrains-mono
+  fontScale: 1,            // tamanho do texto: 0.8–1.4
   iconSize: 58,            // px, 36–96
   showLabels: true,        // mostrar o nome embaixo de cada app
   animations: true,
@@ -540,19 +541,48 @@ function dockBounds(w, h, m) {
   return { x: Math.round(px - m), y: Math.round(py - m), width: Math.round(w), height: Math.round(h) };
 }
 
-// aplica tamanho/posição de acordo com o layout atual
-function applyGeometry() {
+// anima o tamanho/posição da janela (ease-out): ao abrir/fechar as configurações e quando a altura se ajusta aos itens
+let tweenToken = 0;
+function moveWindowTo(target, smooth) {
+  const token = ++tweenToken; // qualquer chamada nova cancela a animação anterior
+  const from = win.getBounds();
+  if (from.x === target.x && from.y === target.y && from.width === target.width && from.height === target.height) return;
+  if (!smooth || !store.settings.animations || !win.isVisible()) { win.setBounds(target); return; }
+  const start = Date.now();
+  const ms = 240;
+  const step = () => {
+    if (token !== tweenToken || !win || win.isDestroyed()) return;
+    const t = Math.min(1, (Date.now() - start) / ms);
+    const e = 1 - Math.pow(1 - t, 3);
+    win.setBounds({
+      x: Math.round(from.x + (target.x - from.x) * e),
+      y: Math.round(from.y + (target.y - from.y) * e),
+      width: Math.round(from.width + (target.width - from.width) * e),
+      height: Math.round(from.height + (target.height - from.height) * e),
+    });
+    if (t < 1) setTimeout(step, 8);
+  };
+  step();
+}
+
+// aplica tamanho/posição de acordo com o layout atual (smooth: anima; place: vai para o lugar salvo da janela solta)
+function applyGeometry({ smooth = false, place = false } = {}) {
   if (!win || win.isDestroyed()) return;
   winMargin = clearWin ? desiredMargin() : 0;
   const m = winMargin;
   if (!isDock()) {
-    win.setContentSize(WIDTH + 2 * m, floatHeight + 2 * m);
+    const wb = win.getBounds(), cb = win.getContentBounds();
+    const w = WIDTH + 2 * m + (wb.width - cb.width);
+    const h = floatHeight + 2 * m + (wb.height - cb.height);
+    const o = place ? placementOrigin(w, h) : { x: wb.x, y: wb.y };
+    const c = clampToDisplay(o.x, o.y, w, h); // não deixa a janela sair do monitor quando cresce
+    moveWindowTo({ x: c.x, y: c.y, width: w, height: h }, smooth);
     return;
   }
   const size = isBadge() ? BADGE_SIZE + 2 * m : null;
   const w = size ?? dockContent.w + 2 * m;
   const h = size ?? dockContent.h + 2 * m;
-  win.setBounds(dockBounds(w, h, m));
+  moveWindowTo(dockBounds(w, h, m), smooth);
 }
 
 function setExpanded(v, focus = false) {
@@ -587,18 +617,24 @@ function clampToDisplay(x, y, w, h) {
   };
 }
 
-function placeWindow() {
-  const b = win.getBounds();
+// origem (canto da janela) onde a janela solta deve ficar: posição salva, se ainda visível, ou centro do monitor do mouse
+function placementOrigin(w, h) {
   const m = winMargin;
   const saved = store.settings.rememberPosition && store.settings.position;
   // só usa a posição salva se ela ainda estiver visível em algum monitor (ex.: monitor foi desconectado)
-  if (saved && screen.getAllDisplays().some((d) => overlap(d.workArea, { x: saved.x, y: saved.y, width: b.width - 2 * m, height: b.height - 2 * m }) > 120 * 120)) {
+  if (saved && screen.getAllDisplays().some((d) => overlap(d.workArea, { x: saved.x, y: saved.y, width: w - 2 * m, height: h - 2 * m }) > 120 * 120)) {
     // o painel (sem a margem) é que precisa caber no monitor
-    const p = clampToDisplay(saved.x, saved.y, b.width - 2 * m, b.height - 2 * m);
-    win.setPosition(p.x - m, p.y - m);
-    return;
+    const p = clampToDisplay(saved.x, saved.y, w - 2 * m, h - 2 * m);
+    return { x: p.x - m, y: p.y - m };
   }
-  centerOnCursorDisplay();
+  const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  return { x: Math.round(wa.x + (wa.width - w) / 2), y: Math.round(wa.y + (wa.height - h) / 2) };
+}
+
+function placeWindow() {
+  const b = win.getBounds();
+  const o = placementOrigin(b.width, b.height);
+  win.setPosition(o.x, o.y);
 }
 
 function centerOnCursorDisplay() {
@@ -809,22 +845,19 @@ function registerIpc() {
   });
 
   // o renderer informa o tamanho ideal do conteúdo (largura depende do layout, altura das linhas de apps)
-  ipcMain.handle('win:resize', (_e, height, width) => {
+  ipcMain.handle('win:resize', (_e, height, width, opts) => {
     if (isDock()) {
       const wa = dockDisplay().workArea;
       dockContent = {
         w: Math.round(Math.min(Math.max(Number(width) || dockContent.w, 120), wa.width - 2 * DOCK_GAP)),
         h: Math.round(Math.min(Math.max(Number(height) || dockContent.h, 120), wa.height - 2 * DOCK_GAP)),
       };
-      if (!isBadge()) applyGeometry();
+      // a barra compacta anima o próprio tamanho (instant): a janela, que é invisível ao redor dela, só acompanha
+      if (!isBadge()) applyGeometry({ smooth: !(opts && opts.instant) });
       return;
     }
     floatHeight = Math.max(300, Math.min(Math.round(height), 860));
-    // muda a altura mantendo o canto superior esquerdo onde o usuário deixou a janela
-    win.setContentSize(WIDTH + 2 * winMargin, floatHeight + 2 * winMargin);
-    const b = win.getBounds();
-    const p = clampToDisplay(b.x, b.y, b.width, b.height);
-    if (p.x !== b.x || p.y !== b.y) win.setPosition(p.x, p.y);
+    applyGeometry({ smooth: true }); // muda a altura mantendo o canto superior esquerdo, com animação
   });
   // a janela do menu compacto é maior que a barra (sobra espaço para popovers): o espaço vazio deixa o clique passar
   ipcMain.handle('win:clickthrough', (_e, v) => {
@@ -837,8 +870,8 @@ function registerIpc() {
     if (o === settingsSession) return;
     settingsSession = o;
     applyNative();
-    applyGeometry();
-    if (o && dockStored()) placeWindow(); // abre no lugar salvo da janela solta
+    if (o) floatHeight = Math.max(floatHeight, 560); // já nasce com a altura das configurações: uma animação só
+    applyGeometry({ smooth: true, place: o && dockStored() }); // vai (animado) para o lugar salvo da janela solta, ou volta ao menu
   });
   ipcMain.handle('ui:section', (_e, section) => { uiSection = String(section || 'theme').slice(0, 24); });
   // a interface terminou de desenhar: se há uma troca de janela em andamento, é a hora de mostrar a nova
@@ -872,6 +905,7 @@ function registerIpc() {
     if (['clear', 'acrylic', 'mica', 'none'].includes(p.material)) s.material = p.material;
     if (FONTS.includes(p.font)) s.font = p.font;
     if ('iconSize' in p) s.iconSize = Math.min(96, Math.max(36, Math.round(Number(p.iconSize) || DEFAULT_SETTINGS.iconSize)));
+    if ('fontScale' in p) s.fontScale = Math.round(Math.min(1.4, Math.max(0.8, Number(p.fontScale) || 1)) * 100) / 100;
     if (typeof p.showLabels === 'boolean') s.showLabels = p.showLabels;
     if (p.layout && typeof p.layout === 'object') {
       const L = p.layout;
