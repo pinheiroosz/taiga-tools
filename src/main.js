@@ -13,6 +13,7 @@ const WIDTH = 560;
 // Atalhos do Menu Iniciar que a detecção automática reconhece
 
 const DEFAULT_SETTINGS = {
+  badge: { size: 52, opacity: 100 }, // badge do menu lateral sob demanda: tamanho do ícone (px) e opacidade em repouso (%)
   iconBg: true,           // fundo (placa) atrás do ícone de cada app
   radius: {},             // arredondamento: general (% do padrão, 0–200) e, por nível, px (win, tile, ico, badge, menu); ausente = padrão
   themeSwap: {},          // por tema: true = variante com as cores primária e secundária invertidas
@@ -127,6 +128,7 @@ function loadStore() {
   store.settings.layout = { ...DEFAULT_SETTINGS.layout, ...(store.settings.layout || {}) };
   store.settings.themeSwap = { ...(store.settings.themeSwap || {}) };
   store.settings.radius = { ...(store.settings.radius || {}) };
+  store.settings.badge = { ...DEFAULT_SETTINGS.badge, ...(store.settings.badge || {}) };
   if (!store.folders.length) store.folders = [{ id: newId(), name: 'Apps', apps: [] }];
   migrateFolders();
   // identidade Taiga: quem nunca escolheu fonte passa para a Poppins (uma vez)
@@ -544,7 +546,7 @@ function reconcileSettingsSurface() {
 const GLASS_MARGIN = 32;   // janela solta transparente
 const DOCK_MARGIN = 18;    // menu lateral expandido
 const BADGE_MARGIN = 18;   // badge recolhido: mesma margem do menu expandido, assim o ícone não muda de lugar ao expandir/recolher
-const BADGE_SIZE = 68;     // área do badge = barra recolhida: ícone de 52 px + 8 px de preenchimento (igual ao da barra)
+const badgeSize = () => (store.settings.badge.size || 52) + 16; // área do badge = barra recolhida: ícone + 8 px de preenchimento de cada lado
 const DOCK_GAP = 10;       // distância do painel até a borda da tela
 let clearWin = false;      // a janela atual é transparente?
 let winMargin = 0;         // margem realmente aplicada à janela atual
@@ -755,7 +757,7 @@ function applyGeometry({ smooth = false, place = false } = {}) {
     moveWindowTo({ x: c.x, y: c.y, width: w, height: h }, smooth);
     return;
   }
-  const size = isBadge() ? BADGE_SIZE + 2 * m : null;
+  const size = isBadge() ? badgeSize() + 2 * m : null;
   const w = size ?? dockContent.w + 2 * m;
   const h = size ?? dockContent.h + 2 * m;
   moveWindowTo(dockBounds(w, h, m), smooth);
@@ -1156,6 +1158,10 @@ function registerIpc() {
     if ('iconSize' in p) s.iconSize = Math.min(96, Math.max(36, Math.round(Number(p.iconSize) || DEFAULT_SETTINGS.iconSize)));
     if ('fontScale' in p) s.fontScale = Math.round(Math.min(1.4, Math.max(0.8, Number(p.fontScale) || 1)) * 100) / 100;
     if (typeof p.iconBg === 'boolean') s.iconBg = p.iconBg;
+    if (p.badge && typeof p.badge === 'object') {
+      if ('size' in p.badge) s.badge.size = Math.min(64, Math.max(24, Math.round(Number(p.badge.size) || DEFAULT_SETTINGS.badge.size)));
+      if ('opacity' in p.badge) s.badge.opacity = Math.min(100, Math.max(10, Math.round(Number(p.badge.opacity) || DEFAULT_SETTINGS.badge.opacity)));
+    }
     if (typeof p.showLabels === 'boolean') s.showLabels = p.showLabels;
     if (p.layout && typeof p.layout === 'object') {
       const L = p.layout;

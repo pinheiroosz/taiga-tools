@@ -376,6 +376,7 @@ function applySettings(s) {
   document.body.dataset.align = N.align;
   document.body.dataset.material = s.material;
   settingsEl.dataset.mode = L.mode; // linhas só da janela solta seguem o layout ESCOLHIDO
+  settingsEl.dataset.vis = L.visibility;
   syncSeg('lmode', L.mode);
   syncSeg('ledge', L.edge);
   syncSeg('lalign', L.align);
@@ -384,6 +385,11 @@ function applySettings(s) {
   document.querySelector('#lalign [data-v="start"]').textContent = ends[0];
   document.querySelector('#lalign [data-v="end"]').textContent = ends[1];
   $('pin').dataset.tip = N.mode === 'dock' && N.visibility === 'ondemand' ? 'Manter expandido (não recolhe ao tirar o mouse)' : 'Manter por cima das outras janelas';
+  const bd = s.badge || { size: 52, opacity: 100 }; // badge do menu lateral sob demanda
+  document.documentElement.style.setProperty('--bsize', bd.size + 'px');
+  document.documentElement.style.setProperty('--badge-op', String(bd.opacity / 100));
+  $('badgeSize').value = bd.size; $('badgeSizeOut').textContent = bd.size + 'px'; $('badgeSizeReset').style.visibility = bd.size === 52 ? 'hidden' : 'visible';
+  $('badgeOpacity').value = bd.opacity; $('badgeOpacityOut').textContent = bd.opacity + '%'; $('badgeOpacityReset').style.visibility = bd.opacity === 100 ? 'hidden' : 'visible';
 
   const iconSrc = `assets/icons/${effectiveIcon(s)}.svg`; // badge e cabeçalho mostram o ícone do app (automático ou escolhido)
   if ($('headIcon').getAttribute('src') !== iconSrc) { $('headIcon').src = iconSrc; $('badgeImg').src = iconSrc; }
@@ -490,7 +496,7 @@ function applyRadius(s) {
   root.style.setProperty('--rk', String((r.general ?? 100) / 100));
   for (const d of RADII) if (d.v) { if (r[d.key] === undefined) root.style.removeProperty(d.v); else root.style.setProperty(d.v, r[d.key] + 'px'); }
   for (const d of RADII) {
-    const row = document.querySelector(`#radiusRows [data-k="${d.key}"]`);
+    const row = document.querySelector(`#radiusRows [data-k="${d.key}"], #badgeRows [data-k="${d.key}"]`);
     if (!row) continue;
     const val = r[d.key] ?? d.def();
     row.querySelector('input').value = val;
@@ -523,7 +529,7 @@ function buildRadiusRows() {
     });
     inp.addEventListener('change', () => { clearTimeout(t); save({ radius: { [d.key]: Number(inp.value) } }); });
     row.querySelector('.link').addEventListener('click', () => save({ radius: { [d.key]: null } }));
-    $('radiusRows').appendChild(row);
+    (d.key === 'badge' ? $('badgeRows') : $('radiusRows')).appendChild(row);
   }
 }
 
@@ -555,14 +561,14 @@ function contentWidth() {
 let barSize = null; // tamanho da barra na última medição
 let barAnim = 0;    // transição em andamento
 const barWindow = (L, w, h) => (L.edge === 'top' ? [h + GUTTER, Math.max(w, 320)] : [Math.max(h, 340), w + GUTTER]);
-const BADGE = 68; // área do badge = barra recolhida (ícone de 52 px + 8 px de preenchimento): só a altura cresce ao abrir
+const badgeArea = () => ((state.settings.badge && state.settings.badge.size) || 52) + 16; // área do badge = barra recolhida (ícone + 8 px de preenchimento de cada lado): só a altura cresce ao abrir
 const BAR_T = 'width .32s cubic-bezier(.3, 1, .4, 1), height .32s cubic-bezier(.3, 1, .4, 1), padding .3s ease, gap .3s ease, border-radius .3s ease, background-color .3s ease, box-shadow .3s ease';
 let pendingBadgeExpand = false; // o próximo ajuste da barra começa no badge (menu sob demanda abrindo)
 function fitCompactBar(L) {
   const fromBadge = pendingBadgeExpand;
   pendingBadgeExpand = false;
   // tamanho de partida: o badge, o tamanho atual (se uma transição está no meio) ou a última medição
-  const cur = fromBadge ? { w: BADGE, h: BADGE } : (barAnim ? { w: content.offsetWidth, h: content.offsetHeight } : barSize);
+  const cur = fromBadge ? { w: badgeArea(), h: badgeArea() } : (barAnim ? { w: content.offsetWidth, h: content.offsetHeight } : barSize);
   content.style.transition = '';
   content.style.width = '';
   content.style.height = '';
@@ -603,7 +609,7 @@ function fitCompactBar(L) {
 }
 
 let fitRaf = 0, fitHold = 0;
-let dragFolderId = null;
+let dragFolderId = null, badgeT = 0, badgeT2 = 0;
 const GUTTER = 290; // espaço ao lado/abaixo da barra compacta, para popovers e dicas
 function fitWindow() {
   if (IS_SETTINGS_WINDOW) return; // a janela de configurações tem tamanho fixo (definido pelo main)
@@ -747,6 +753,21 @@ function buildSettings() {
   });
   $('iconSize').addEventListener('change', (e) => save({ iconSize: Number(e.target.value) }));
   $('iconSizeReset').addEventListener('click', () => save({ iconSize: 58 }).then(fitWindow));
+  const badgeSave = (patch) => save({ badge: patch }).then(() => { if (state.badge) refresh(); });
+  $('badgeSize').addEventListener('input', (e) => { // prévia ao vivo (o menu lateral é outra janela: envia enquanto arrasta)
+    $('badgeSizeOut').textContent = e.target.value + 'px';
+    document.documentElement.style.setProperty('--bsize', e.target.value + 'px');
+    if (IS_SETTINGS_WINDOW) { clearTimeout(badgeT); badgeT = setTimeout(() => badgeSave({ size: Number(e.target.value) }), 60); }
+  });
+  $('badgeSize').addEventListener('change', (e) => { clearTimeout(badgeT); badgeSave({ size: Number(e.target.value) }); });
+  $('badgeSizeReset').addEventListener('click', () => badgeSave({ size: 52 }));
+  $('badgeOpacity').addEventListener('input', (e) => {
+    $('badgeOpacityOut').textContent = e.target.value + '%';
+    document.documentElement.style.setProperty('--badge-op', String(e.target.value / 100));
+    if (IS_SETTINGS_WINDOW) { clearTimeout(badgeT2); badgeT2 = setTimeout(() => badgeSave({ opacity: Number(e.target.value) }), 60); }
+  });
+  $('badgeOpacity').addEventListener('change', (e) => { clearTimeout(badgeT2); badgeSave({ opacity: Number(e.target.value) }); });
+  $('badgeOpacityReset').addEventListener('click', () => badgeSave({ opacity: 100 }));
   $('iconBg').addEventListener('change', (e) => save({ iconBg: e.target.checked }));
   $('labels').addEventListener('change', (e) => save({ showLabels: e.target.checked }).then(fitWindow));
   for (const [id, key] of [['lmode', 'mode'], ['ledge', 'edge'], ['lalign', 'align'], ['lvis', 'visibility']]) {
@@ -839,8 +860,8 @@ async function shrinkToBadge() {
   void content.offsetWidth;
   content.style.transition = BAR_T;
   content.classList.add('from-badge');
-  content.style.width = BADGE + 'px';
-  content.style.height = BADGE + 'px';
+  content.style.width = badgeArea() + 'px';
+  content.style.height = badgeArea() + 'px';
   await sleep(350);
 }
 async function collapseNow() {
@@ -1497,8 +1518,8 @@ window.taiga.on('dock-state', async (open) => {
     pendingBadgeExpand = true;
     content.classList.add('from-badge');
     content.style.transition = '';
-    content.style.width = BADGE + 'px';
-    content.style.height = BADGE + 'px';
+    content.style.width = badgeArea() + 'px';
+    content.style.height = badgeArea() + 'px';
   }
   await refresh({ animate: open });
 });

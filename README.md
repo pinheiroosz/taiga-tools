@@ -19,6 +19,7 @@ em vez de lotar a barra de tarefas.
 - **Ações do app** pelo botão ⋯ no ícone (Abrir, Renomear, Excluir com desfazer) e menu de contexto das pastas.
 - **Layouts**: janela solta (arrastável entre monitores) ou **menu lateral** (esquerda, topo, direita) com alinhamento,
   visibilidade fixa ou sob demanda (um badge com o ícone do app, que sobe para o cabeçalho da barra enquanto o menu expande ao passar o mouse).
+  O badge (menu recolhido) tem tamanho, raio dos cantos e opacidade em repouso ajustáveis, para não atrapalhar os apps que ele cobre.
   No menu lateral a interface é uma barra compacta só de ícones e as configurações abrem numa janela própria, com o menu atualizando em tempo real.
 - **Temas**: Taiga, Taiga Claro, Taiga Glass, Sistema, Escuro, Claro, Neon, Liquid Glass, Glass Claro, Dracula, Nord, Matrix, Pôr do sol,
   cada um com uma variante de cores invertidas.

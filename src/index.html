@@ -125,6 +125,19 @@
             </div>
           </div>
 
+          <div class="dock-only"><div class="card badge-only">
+            <h4><i data-icon="panel-left" data-size="15"></i>Badge (menu recolhido)</h4>
+            <div class="row">
+              <label for="badgeSize">Tamanho</label>
+              <div class="slider"><input type="range" id="badgeSize" min="24" max="64" step="2"><output id="badgeSizeOut"></output><button id="badgeSizeReset" class="link" data-tip="Voltar ao tamanho padrão">padrão</button></div>
+            </div>
+            <div class="row">
+              <label for="badgeOpacity">Opacidade em repouso<span class="sub">Quando o mouse não está sobre o badge. Ao passar o mouse ele fica opaco.</span></label>
+              <div class="slider"><input type="range" id="badgeOpacity" min="10" max="100" step="5"><output id="badgeOpacityOut"></output><button id="badgeOpacityReset" class="link" data-tip="Voltar ao padrão">padrão</button></div>
+            </div>
+            <div id="badgeRows"></div>
+          </div></div>
+
           <div class="card">
             <h4><i data-icon="shapes" data-size="15"></i>Ícones</h4>
             <div class="row">
