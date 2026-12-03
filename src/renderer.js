@@ -44,6 +44,7 @@ function setClickThrough(v) {
 function syncCompact() {
   const c = isCompact();
   document.body.classList.toggle('compact', c);
+  document.body.classList.toggle('dockgrid', c || !!state.badge); // barra e badge alinhados pela mesma grade
   if (!c) setClickThrough(false);
 }
 // janela maior que a barra: a parte vazia deixa o clique passar para o que está atrás
@@ -334,6 +335,8 @@ function applySettings(s) {
   document.querySelector('#lalign [data-v="end"]').textContent = ends[1];
   $('pin').dataset.tip = N.mode === 'dock' && N.visibility === 'ondemand' ? 'Manter expandido (não recolhe ao tirar o mouse)' : 'Manter por cima das outras janelas';
 
+  const iconSrc = `assets/icons/${effectiveIcon(s)}.svg`; // badge e cabeçalho mostram o ícone do app (automático ou escolhido)
+  if ($('headIcon').getAttribute('src') !== iconSrc) { $('headIcon').src = iconSrc; $('badgeImg').src = iconSrc; }
   applyLayout(s.iconSize, s.showLabels, s.fontScale || 1);
   $('fontScale').value = Math.round((s.fontScale || 1) * 100);
   $('fontScaleOut').textContent = Math.round((s.fontScale || 1) * 100) + '%';
@@ -428,13 +431,19 @@ function contentWidth() {
 let barSize = null; // tamanho da barra na última medição
 let barAnim = 0;    // transição em andamento
 const barWindow = (L, w, h) => (L.edge === 'top' ? [h + GUTTER, Math.max(w, 320)] : [Math.max(h, 340), w + GUTTER]);
+const BADGE = 52; // lado do badge recolhido (o ícone do cabeçalho tem o mesmo tamanho: a troca é contínua)
+const BAR_T = 'width .32s cubic-bezier(.3, 1, .4, 1), height .32s cubic-bezier(.3, 1, .4, 1), padding .3s ease, gap .3s ease, border-radius .3s ease, background-color .3s ease, box-shadow .3s ease';
+let pendingBadgeExpand = false; // o próximo ajuste da barra começa no badge (menu sob demanda abrindo)
 function fitCompactBar(L) {
-  // tamanho atual (se uma transição está no meio, parte do tamanho que a barra tem agora)
-  const cur = barAnim ? { w: content.offsetWidth, h: content.offsetHeight } : barSize;
+  const fromBadge = pendingBadgeExpand;
+  pendingBadgeExpand = false;
+  // tamanho de partida: o badge, o tamanho atual (se uma transição está no meio) ou a última medição
+  const cur = fromBadge ? { w: BADGE, h: BADGE } : (barAnim ? { w: content.offsetWidth, h: content.offsetHeight } : barSize);
   content.style.transition = '';
   content.style.width = '';
   content.style.height = '';
-  // mede o tamanho natural sem o limite de tamanho (o main reduz se não couber na tela); offset* ignora transformações
+  content.classList.remove('from-badge'); // para medir o tamanho natural com o preenchimento de verdade
+  // mede a barra sem o limite de tamanho (o main reduz se não couber na tela); offset* ignora transformações
   content.style.maxWidth = 'none';
   content.style.maxHeight = 'none';
   const bw = content.offsetWidth, bh = content.offsetHeight;
@@ -448,12 +457,16 @@ function fitCompactBar(L) {
     window.taiga.resize(...barWindow(L, bw, bh), { instant: true });
     return;
   }
-  content.style.width = cur.w + 'px'; // começa no tamanho de agora...
+  // FLIP: começa no tamanho de partida (no badge: só o ícone, sem fundo)...
+  if (fromBadge) content.classList.add('from-badge');
+  content.style.width = cur.w + 'px';
   content.style.height = cur.h + 'px';
   window.taiga.resize(...barWindow(L, Math.max(cur.w, bw), Math.max(cur.h, bh)), { instant: true }); // janela já cabe nos dois
   void content.offsetWidth;
-  content.style.transition = 'width .3s cubic-bezier(.3, 1, .4, 1), height .3s cubic-bezier(.3, 1, .4, 1)';
-  content.style.width = bw + 'px'; // ...e vai até o novo
+  // ...e vai até o tamanho natural: o ícone (cabeçalho) acompanha o topo da barra enquanto ela abre ao redor dele
+  content.style.transition = BAR_T;
+  content.classList.remove('from-badge');
+  content.style.width = bw + 'px';
   content.style.height = bh + 'px';
   setTimeout(() => {
     if (token !== barAnim) return; // outra medição assumiu
@@ -462,7 +475,7 @@ function fitCompactBar(L) {
     content.style.width = '';
     content.style.height = '';
     window.taiga.resize(...barWindow(L, bw, bh), { instant: true }); // agora a janela encolhe até o tamanho final
-  }, 340);
+  }, 360);
 }
 
 let fitRaf = 0;
@@ -657,13 +670,31 @@ let badgeTimer;
 let collapseTimer;
 $('badge').addEventListener('mouseenter', () => { clearTimeout(badgeTimer); badgeTimer = setTimeout(() => window.taiga.expand(false), 140); });
 $('badge').addEventListener('mouseleave', () => clearTimeout(badgeTimer));
+$('dockhead').addEventListener('click', () => { if (onDemandOpen()) collapseNow(); });
 $('badge').addEventListener('click', () => { clearTimeout(badgeTimer); window.taiga.expand(true); });
 
 // não recolhe enquanto o usuário está no meio de algo
 const collapseBlocked = () => state.settings.pinned || settingsOpen() || pickerOpen() || popEl.classList.contains('show') || dragIndex >= 0 || !!document.querySelector('.name-edit, .tab input');
+// a barra encolhe até virar o badge (só o ícone), no mesmo lugar; depois a janela encolhe e o badge assume
+async function shrinkToBadge() {
+  const w = content.offsetWidth, h = content.offsetHeight;
+  ++barAnim; // cancela qualquer transição de tamanho em andamento
+  content.style.transition = '';
+  content.style.width = w + 'px';
+  content.style.height = h + 'px';
+  void content.offsetWidth;
+  content.style.transition = BAR_T;
+  content.classList.add('from-badge');
+  content.style.width = BADGE + 'px';
+  content.style.height = BADGE + 'px';
+  await sleep(350);
+}
 async function collapseNow() {
   clearTimeout(collapseTimer);
-  if (animOn()) { content.classList.add('leaving'); await sleep(150); }
+  if (animOn()) {
+    if (document.body.classList.contains('compact')) await shrinkToBadge();
+    else { content.classList.add('leaving'); await sleep(150); }
+  }
   await window.taiga.collapse();
 }
 content.addEventListener('mouseenter', () => clearTimeout(collapseTimer));
@@ -1119,7 +1150,7 @@ async function refresh({ animate = false } = {}) {
   document.body.classList.toggle('clear', !!s.windowClear);
   document.documentElement.style.setProperty('--m', (s.margin || 0) + 'px');
   document.body.classList.toggle('badge', !!s.badge);
-  if (s.badge) content.classList.remove('leaving', 'enter');
+  if (s.badge) { content.classList.remove('leaving', 'enter', 'from-badge'); content.removeAttribute('style'); }
   syncCompact();
   buildDisplays();
   $('version').textContent = 'v' + s.version;
@@ -1191,8 +1222,14 @@ window.taiga.on('shown', (animate) => {
 });
 window.taiga.on('dock-state', async (open) => {
   content.classList.remove('leaving', 'enter');
+  if (open && animOn()) { // o menu nasce do badge: começa só com o ícone, no mesmo lugar, e expande
+    pendingBadgeExpand = true;
+    content.classList.add('from-badge');
+    content.style.transition = '';
+    content.style.width = BADGE + 'px';
+    content.style.height = BADGE + 'px';
+  }
   await refresh({ animate: open });
-  if (open && animOn()) { void content.offsetWidth; content.classList.add('enter'); fadePanel(); }
 });
 window.taiga.on('will-hide', () => { hidePopover(); hideTip(); if (animOn()) content.classList.add('leaving'); });
 

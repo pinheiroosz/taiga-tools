@@ -350,16 +350,16 @@ body.compact .empty { display: none; }
 body.compact { --dir: column; --ico: var(--cico, 36px); --ico-k: var(--cico-k, .62); --cell: calc(var(--cico, 36px) + 10px); }
 body.compact #panel { display: grid; background: none; box-shadow: none; border-radius: 0; }
 body.compact #panel::before, body.compact #panel::after { display: none; }
-body[data-edge="left"].compact #panel { justify-items: start; }
-body[data-edge="right"].compact #panel { justify-items: end; }
+body[data-edge="left"].dockgrid #panel { justify-items: start; }
+body[data-edge="right"].dockgrid #panel { justify-items: end; }
 body[data-edge="top"].compact { --dir: row; }
-body[data-edge="top"].compact #panel { align-items: start; }
-body[data-edge="left"][data-align="start"].compact #panel, body[data-edge="right"][data-align="start"].compact #panel { align-items: start; }
-body[data-edge="left"][data-align="center"].compact #panel, body[data-edge="right"][data-align="center"].compact #panel { align-items: center; }
-body[data-edge="left"][data-align="end"].compact #panel, body[data-edge="right"][data-align="end"].compact #panel { align-items: end; }
-body[data-edge="top"][data-align="start"].compact #panel { justify-items: start; }
-body[data-edge="top"][data-align="center"].compact #panel { justify-items: center; }
-body[data-edge="top"][data-align="end"].compact #panel { justify-items: end; }
+body[data-edge="top"].dockgrid #panel { align-items: start; }
+body[data-edge="left"][data-align="start"].dockgrid #panel, body[data-edge="right"][data-align="start"].dockgrid #panel { align-items: start; }
+body[data-edge="left"][data-align="center"].dockgrid #panel, body[data-edge="right"][data-align="center"].dockgrid #panel { align-items: center; }
+body[data-edge="left"][data-align="end"].dockgrid #panel, body[data-edge="right"][data-align="end"].dockgrid #panel { align-items: end; }
+body[data-edge="top"][data-align="start"].dockgrid #panel { justify-items: start; }
+body[data-edge="top"][data-align="center"].dockgrid #panel { justify-items: center; }
+body[data-edge="top"][data-align="end"].dockgrid #panel { justify-items: end; }
 
 body.compact #content {
   width: max-content; height: max-content; max-width: 100%; max-height: 100%; padding: 8px; gap: 6px; align-items: center;
@@ -537,3 +537,25 @@ body.compact header { flex: 0 1 auto; min-height: 0; min-width: 0; overflow: aut
 body.compact header::-webkit-scrollbar { display: none; }
 body.compact #titlebar { flex: none; } /* rodapé nunca encolhe */
 body.compact #grid, body.compact header { overscroll-behavior: contain; }
+
+/* ---------- badge = cabeçalho recolhido: o mesmo ícone, na mesma posição ---------- */
+body.badge #panel { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+html body.badge #panel, html body.badge[data-material] #panel { background: none !important; box-shadow: none !important; border-radius: 0; }
+#badge { position: relative; inset: auto; z-index: auto; width: 52px; height: 52px; padding: 0; border-radius: 12px; place-items: initial; }
+body.badge #badge { display: block; animation: none; }
+#badge img { position: static; inset: auto; width: 100%; height: 100%; display: block; border-radius: 12px; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+
+/* cabeçalho da barra do menu lateral: o ícone do app (o badge "sobe" até aqui ao expandir) */
+#dockhead { display: none; }
+body.compact #dockhead { display: grid; place-items: center; order: 0; flex: none; width: var(--cell); height: var(--cell); cursor: default; transition: width .32s cubic-bezier(.3, 1, .4, 1), height .32s cubic-bezier(.3, 1, .4, 1); }
+body.compact[data-vis="ondemand"] #dockhead { cursor: pointer; }
+body.compact #dockhead img { width: 100%; height: 100%; display: block; pointer-events: none; border-radius: calc(var(--cell) * .28); filter: drop-shadow(0 4px 8px rgba(0,0,0,.35)); transition: border-radius .32s ease; }
+body[data-edge="left"].compact header, body[data-edge="right"].compact header { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 2px; }
+body[data-edge="top"].compact header { border-left: 1px solid var(--border); padding-left: 8px; margin-left: 2px; }
+
+/* forma recolhida (igual ao badge): sem fundo nem preenchimento, só o ícone de 52 px; o resto aparece ao expandir */
+body.compact #content.from-badge { padding: 0; gap: 0; border-radius: 12px; background: transparent !important; box-shadow: none !important; }
+body.compact #content.from-badge #dockhead { width: 52px; height: 52px; }
+body.compact #content.from-badge #dockhead img { border-radius: 12px; }
+body.compact #content > :not(#dockhead) { transition: opacity .28s ease .1s; }
+body.compact #content.from-badge > :not(#dockhead) { opacity: 0; pointer-events: none; transition-delay: 0s; }

@@ -439,7 +439,7 @@ async function buildState() {
 // e normal exige recriar a janela (a opção `transparent` só vale na criação).
 const GLASS_MARGIN = 32;   // janela solta transparente
 const DOCK_MARGIN = 18;    // menu lateral expandido
-const BADGE_MARGIN = 10;   // badge recolhido
+const BADGE_MARGIN = 18;   // badge recolhido: mesma margem do menu expandido, assim o ícone não muda de lugar ao expandir/recolher
 const BADGE_SIZE = 52;
 const DOCK_GAP = 10;       // distância do painel até a borda da tela
 let clearWin = false;      // a janela atual é transparente?

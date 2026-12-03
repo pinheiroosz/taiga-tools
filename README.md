@@ -14,7 +14,7 @@ em pastas, no estilo das pastas do iOS, em vez de lotar a barra de tarefas.
   arrastando para a janela ou detectando o que está instalado no Menu Iniciar.
 - **Ações do app** pelo botão ⋯ no ícone (Abrir, Renomear, Excluir com desfazer) e menu de contexto das pastas.
 - **Layouts**: janela solta (arrastável entre monitores) ou **menu lateral** (esquerda, topo, direita) com alinhamento,
-  visibilidade fixa ou sob demanda (badge do Taiga que expande ao passar o mouse). No menu lateral a interface é uma barra compacta só de ícones.
+  visibilidade fixa ou sob demanda (um badge com o ícone do app, que sobe para o cabeçalho da barra enquanto o menu expande ao passar o mouse). No menu lateral a interface é uma barra compacta só de ícones.
 - **Temas**: Taiga, Taiga Claro, Taiga Glass, Sistema, Escuro, Claro, Neon, Liquid Glass, Glass Claro, Dracula, Nord, Matrix, Pôr do sol.
 - **Fontes** embutidas: Poppins Medium (padrão), Manrope, Inter, Outfit, Sora, DM Sans, Plus Jakarta Sans, Space Grotesk, Geist, JetBrains Mono; tamanho do texto ajustável.
 - **Ícone do app por tema**: janela, bandeja e atalhos (Menu Iniciar, Área de Trabalho, barra de tarefas) trocam de ícone conforme o tema (automático) ou o que você escolher. O ícone gravado no `.exe` é fixo no Windows.
