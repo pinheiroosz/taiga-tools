@@ -561,3 +561,7 @@ body.compact #content.from-badge > :not(#dockhead) { opacity: 0; pointer-events:
 
 #badge { transition: none; }
 #badge:hover, #badge:active { transform: none; }
+
+/* botão de nova pasta: ícone folder-plus-corner */
+.tab.plus svg { width: 16px; height: 16px; }
+body.compact .tab.plus svg { width: 18px; height: 18px; }

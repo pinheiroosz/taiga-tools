@@ -795,7 +795,7 @@ function plusTab() {
   b.className = 'tab plus';
   b.dataset.tip = 'Nova pasta';
   b.setAttribute('aria-label', 'Nova pasta');
-  b.append(icon('plus', 14, 2.2));
+  b.append(icon('folder-plus-corner', 16, 2)); // adicionar pasta
   b.addEventListener('click', async () => {
     const id = await window.taiga.createFolder();
     popFolderId = id;
