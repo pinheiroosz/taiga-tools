@@ -20,7 +20,7 @@ em pastas, no estilo das pastas do iOS, em vez de lotar a barra de tarefas.
 - **Ícone do app por tema**: janela, bandeja e atalhos (Menu Iniciar, Área de Trabalho, barra de tarefas) trocam de ícone conforme o tema (automático) ou o que você escolher. O ícone gravado no `.exe` é fixo no Windows.
 - Aba **Layout** unificada (monitor, modo, borda, tamanho dos ícones, nomes opcionais); temas com variante de cores invertidas;
   no menu lateral as configurações abrem numa janela própria e o menu segue visível, atualizando em tempo real.
-- Cantos arredondados configuráveis (geral e por nível: janela, apps, ícones, badge, menus); os ajustes numéricos têm botão "padrão".
+- Cantos arredondados configuráveis (geral e por nível: janela, apps, ícones, badge, menus); os ajustes numéricos têm botão "padrão"; opção de ocultar o fundo atrás dos ícones.
 - Animações, abrir com o Windows, atalho global `Ctrl+Alt+S`.
 
 ## Identidade

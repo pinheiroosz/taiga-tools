@@ -356,6 +356,8 @@ function applySettings(s) {
   else root.style.setProperty('--alpha', String(s.opacity));
   document.body.classList.toggle('solid', s.material === 'none');
   document.body.classList.toggle('no-anim', !s.animations);
+  document.body.classList.toggle('no-plate', s.iconBg === false);
+  $('iconBg').checked = s.iconBg !== false;
 
   const L = s.layout || { mode: 'float', edge: 'left', align: 'center', visibility: 'fixed', display: null };
   const N = nowLayout();
@@ -486,6 +488,10 @@ function applyRadius(s) {
     row.querySelector('output').textContent = val + d.unit;
     row.querySelector('.link').style.visibility = r[d.key] === undefined ? 'hidden' : 'visible';
   }
+  // Acrílico/Mica: o canto da janela é desenhado pelo Windows, não pelo app (só Vidro e Menu lateral usam o raio da janela)
+  const osCorner = !state.windowClear && !storedDock() && s.material !== 'clear';
+  const w = document.querySelector('#radiusRows [data-k="win"]');
+  if (w) { w.classList.toggle('off', osCorner); w.querySelector('input').disabled = osCorner; w.querySelector('label').dataset.tip = osCorner ? 'Em Acrílico/Mica o canto da janela é do Windows. Use Vidro ou o Menu lateral.' : ''; }
 }
 function buildRadiusRows() {
   for (const d of RADII) {
@@ -501,7 +507,12 @@ function buildRadiusRows() {
       const root = document.documentElement;
       if (d.key === 'general') root.style.setProperty('--rk', String(inp.value / 100)); else root.style.setProperty(d.v, inp.value + 'px');
     });
-    inp.addEventListener('change', () => save({ radius: { [d.key]: Number(inp.value) } }));
+    let t = 0;
+    inp.addEventListener('input', () => { // na janela de configurações o menu lateral é OUTRA janela: envia enquanto arrasta
+      if (!IS_SETTINGS_WINDOW) return;
+      clearTimeout(t); t = setTimeout(() => save({ radius: { [d.key]: Number(inp.value) } }), 60);
+    });
+    inp.addEventListener('change', () => { clearTimeout(t); save({ radius: { [d.key]: Number(inp.value) } }); });
     row.querySelector('.link').addEventListener('click', () => save({ radius: { [d.key]: null } }));
     $('radiusRows').appendChild(row);
   }
@@ -599,7 +610,7 @@ function fitWindow() {
     const cols = Math.max(1, Math.floor((w - 44 + 4) / (tileW + 4)));
     const rows = Math.max(1, Math.ceil((state.apps.length + (state.recent ? 0 : 1)) / cols));
     const natural = 112 + rows * (rowH + 8); // barra + abas + linhas + respiro
-    const min = (settingsOpen() || pickerOpen()) ? 560 : (L.mode === 'dock' ? 190 : 250);
+    const min = settingsOpen() ? 640 : pickerOpen() ? 560 : (L.mode === 'dock' ? 190 : 250);
     const target = Math.max(natural, min);
     // a janela anima o tamanho nativamente e o conteúdo chega com atraso: ao ENCOLHER, o painel ficaria maior que a
     // janela por alguns quadros (corte/pisca). Então o painel já assume a altura final e a janela só o alcança.
@@ -726,6 +737,7 @@ function buildSettings() {
   });
   $('iconSize').addEventListener('change', (e) => save({ iconSize: Number(e.target.value) }));
   $('iconSizeReset').addEventListener('click', () => save({ iconSize: 58 }).then(fitWindow));
+  $('iconBg').addEventListener('change', (e) => save({ iconBg: e.target.checked }));
   $('labels').addEventListener('change', (e) => save({ showLabels: e.target.checked }).then(fitWindow));
   for (const [id, key] of [['lmode', 'mode'], ['ledge', 'edge'], ['lalign', 'align'], ['lvis', 'visibility']]) {
     document.querySelectorAll(`#${id} button`).forEach((b) => b.addEventListener('click', () => lay({ [key]: b.dataset.v })));

@@ -15,6 +15,7 @@ const KNOWN = /\b(zap|zenmap|burp|wireshark|ghidra|metasploit|autopsy|fiddler|x6
 const IGNORE = /uninstall|desinstal|remove|readme|manual|document|licen|help|ajuda|release notes/i;
 
 const DEFAULT_SETTINGS = {
+  iconBg: true,           // fundo (placa) atrás do ícone de cada app
   radius: {},             // arredondamento: general (% do padrão, 0–200) e, por nível, px (win, tile, ico, badge, menu); ausente = padrão
   themeSwap: {},          // por tema: true = variante com as cores primária e secundária invertidas
   theme: 'taiga',          // taiga | taiga-light | taiga-glass | system | dark | light | neon | glass | glass-light | dracula | nord | matrix | sunset
@@ -465,10 +466,11 @@ function openSettingsWindow() {
   const sw = new BrowserWindow({
     x: Math.round(wa.x + (wa.width - w) / 2), y: Math.round(wa.y + (wa.height - h) / 2), width: w, height: h,
     useContentSize: true, frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
-    show: false, transparent: true, hasShadow: false, backgroundColor: '#00000000', skipTaskbar: true, icon: windowIconPath(),
+    show: false, transparent: true, hasShadow: false, thickFrame: false, backgroundColor: '#00000000', skipTaskbar: true, icon: windowIconPath(),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false },
   });
   settingsWin = sw;
+  sw.setContentSize(w, h); // mesma medida exata da janela solta (sem sobra da moldura invisível)
   sw.setMenuBarVisibility(false);
   sw.setAlwaysOnTop(true, 'floating');
   sw.loadFile(path.join(__dirname, 'index.html'), { hash: 'settings' });
@@ -491,7 +493,7 @@ function reconcileSettingsSurface() {
   if (!dockStored() && settingsWinOpen()) {       // estava no menu lateral com a janela de configurações e voltou para janela solta
     closeSettingsWindow();
     settingsSession = true;
-    floatHeight = Math.max(floatHeight, 560);
+    floatHeight = Math.max(floatHeight, SETTINGS_CONTENT_H);
     return 'to-overlay';
   }
   return null;
@@ -553,6 +555,7 @@ function createWindow() {
     icon: windowIconPath(),
     backgroundColor: '#00000000',
     hasShadow: false, // sem sombra do sistema em volta do app (janela transparente ou normal)
+    thickFrame: false, // no Windows, é o que tira de verdade a sombra do DWM em janela com Acrílico/Mica
     ...(clearWin
       ? { transparent: true }
       : { backgroundMaterial: 'acrylic', roundedCorners: true }),
@@ -1020,7 +1023,7 @@ function registerIpc() {
     if (o === settingsSession) return;
     settingsSession = o;
     applyNative();
-    if (o) floatHeight = Math.max(floatHeight, 560); // já nasce com a altura das configurações: uma animação só
+    if (o) floatHeight = Math.max(floatHeight, SETTINGS_CONTENT_H); // já nasce com a altura das configurações: uma animação só
     applyGeometry({ smooth: true, place: o && dockStored() }); // vai (animado) para o lugar salvo da janela solta, ou volta ao menu
   });
   ipcMain.handle('ui:section', (_e, section) => { uiSection = String(section || 'theme').slice(0, 24); });
@@ -1076,6 +1079,7 @@ function registerIpc() {
     if ('appIcon' in p) s.appIcon = p.appIcon === 'auto' || APP_ICONS.some((i) => i.id === p.appIcon) ? p.appIcon : 'auto';
     if ('iconSize' in p) s.iconSize = Math.min(96, Math.max(36, Math.round(Number(p.iconSize) || DEFAULT_SETTINGS.iconSize)));
     if ('fontScale' in p) s.fontScale = Math.round(Math.min(1.4, Math.max(0.8, Number(p.fontScale) || 1)) * 100) / 100;
+    if (typeof p.iconBg === 'boolean') s.iconBg = p.iconBg;
     if (typeof p.showLabels === 'boolean') s.showLabels = p.showLabels;
     if (p.layout && typeof p.layout === 'object') {
       const L = p.layout;
