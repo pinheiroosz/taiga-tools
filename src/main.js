@@ -15,6 +15,7 @@ const KNOWN = /\b(zap|zenmap|burp|wireshark|ghidra|metasploit|autopsy|fiddler|x6
 const IGNORE = /uninstall|desinstal|remove|readme|manual|document|licen|help|ajuda|release notes/i;
 
 const DEFAULT_SETTINGS = {
+  radius: {},             // arredondamento: general (% do padrão, 0–200) e, por nível, px (win, tile, ico, badge, menu); ausente = padrão
   themeSwap: {},          // por tema: true = variante com as cores primária e secundária invertidas
   theme: 'taiga',          // taiga | taiga-light | taiga-glass | system | dark | light | neon | glass | glass-light | dracula | nord | matrix | sunset
   material: 'acrylic',     // acrylic | mica | none
@@ -121,6 +122,7 @@ function loadStore() {
   store.settings = { ...DEFAULT_SETTINGS, ...(store.settings || {}) };
   store.settings.layout = { ...DEFAULT_SETTINGS.layout, ...(store.settings.layout || {}) };
   store.settings.themeSwap = { ...(store.settings.themeSwap || {}) };
+  store.settings.radius = { ...(store.settings.radius || {}) };
   if (!store.folders.length) store.folders = [{ id: newId(), name: 'Segurança', apps: [] }];
   migrateFolders();
   // identidade Taiga: quem nunca escolheu fonte passa para a Poppins (uma vez)
@@ -1061,6 +1063,14 @@ function registerIpc() {
       for (const [k, v] of Object.entries(p.themeSwap)) {
         if (!THEMES.includes(k) || typeof v !== 'boolean') continue;
         if (v) s.themeSwap[k] = true; else delete s.themeSwap[k];
+      }
+    }
+    if (p.radius && typeof p.radius === 'object') {
+      const MAX = { general: 200, win: 48, tile: 40, ico: 40, badge: 26, menu: 30 };
+      for (const [k, v] of Object.entries(p.radius)) {
+        if (!(k in MAX)) continue;
+        if (v === null) delete s.radius[k];
+        else if (Number.isFinite(Number(v))) s.radius[k] = Math.min(MAX[k], Math.max(0, Math.round(Number(v))));
       }
     }
     if ('appIcon' in p) s.appIcon = p.appIcon === 'auto' || APP_ICONS.some((i) => i.id === p.appIcon) ? p.appIcon : 'auto';

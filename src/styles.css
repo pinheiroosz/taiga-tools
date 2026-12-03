@@ -20,7 +20,7 @@ body.solid #panel { background: rgb(var(--bg-rgb)); }
 /* Liquid Glass de verdade: a janela é transparente, então o painel fica bem translúcido,
    com cantos arredondados, sombra e esferas de cor discretas para não esconder o que está atrás */
 body.clear #panel {
-  border-radius: 28px;
+  border-radius: var(--r-win, calc(28px * var(--rk, 1)));
   box-shadow: none; /* sem sombra externa em volta do app */
 }
 body.clear #panel::before { opacity: calc(var(--orbs) * .38); }
@@ -122,7 +122,7 @@ header { padding-bottom: 4px; }
 
 .tile {
   display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 4px; cursor: pointer; text-align: center;
-  border: 0; border-radius: 16px; background: transparent; transition: background .15s, transform .15s;
+  border: 0; border-radius: var(--r-tile, calc(16px * var(--rk, 1))); background: transparent; transition: background .15s, transform .15s;
 }
 .tile:hover { background: var(--surface); }
 .tile:active { transform: scale(.93); }
@@ -139,7 +139,7 @@ body.no-labels .tile.renaming .name { display: block; position: absolute; left: 
 @keyframes nameIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 .tile .ico {
-  width: var(--ico, 58px); height: var(--ico, 58px); border-radius: calc(var(--ico-radius) * var(--ico-k, 1)); display: grid; place-items: center;
+  width: var(--ico, 58px); height: var(--ico, 58px); border-radius: var(--r-ico, calc(var(--ico-radius) * var(--ico-k, 1) * var(--rk, 1))); display: grid; place-items: center;
   background: var(--ico-bg); box-shadow: var(--ico-shadow);
   -webkit-backdrop-filter: var(--bf); backdrop-filter: var(--bf);
   transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), box-shadow .22s;
@@ -185,7 +185,7 @@ footer { display: flex; align-items: center; justify-content: space-between; pad
 
 #themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
 .theme {
-  position: relative; border: 2px solid transparent; border-radius: 13px; padding: 0; cursor: pointer; overflow: hidden;
+  position: relative; border: 2px solid transparent; border-radius: var(--r-menu, calc(13px * var(--rk, 1))); padding: 0; cursor: pointer; overflow: hidden;
   background: var(--surface); text-align: left; transition: transform .18s, border-color .18s, box-shadow .2s;
 }
 .theme:hover { transform: translateY(-2px); }
@@ -264,7 +264,7 @@ body.no-anim *, body.no-anim *::before, body.no-anim *::after { animation: none 
 
 /* ---------- popover de ações (estilo menu de contexto do iOS) ---------- */
 #popover {
-  position: fixed; z-index: 55; left: 0; top: 0; min-width: 188px; max-width: 300px; padding: 6px; border-radius: 18px; text-shadow: none;
+  position: fixed; z-index: 55; left: 0; top: 0; min-width: 188px; max-width: 300px; padding: 6px; border-radius: var(--r-menu, calc(18px * var(--rk, 1))); text-shadow: none;
   background: rgb(var(--bg-rgb) / .78); border: 1px solid var(--border);
   box-shadow: 0 18px 48px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.12), var(--glow);
   -webkit-backdrop-filter: blur(26px) saturate(1.8); backdrop-filter: blur(26px) saturate(1.8);
@@ -362,7 +362,7 @@ body[data-edge="top"][data-align="end"].dockgrid #panel { justify-items: end; }
 
 body.compact #content {
   width: max-content; height: max-content; max-width: 100%; max-height: 100%; padding: 8px; gap: 6px; align-items: center;
-  flex-direction: column; border-radius: 24px; overflow: clip;
+  flex-direction: column; border-radius: var(--r-win, calc(24px * var(--rk, 1))); overflow: clip;
   background: rgb(var(--bg-rgb) / max(var(--alpha, var(--alpha-base)), .62));
   box-shadow: inset 0 0 0 1px var(--border), inset 0 1px 0 rgba(255,255,255,.14); /* só a borda interna: sem sombra em volta da barra */
 }
@@ -387,7 +387,7 @@ body.compact .tab svg { width: 18px; height: 18px; }
 body.compact .tab.plus { width: var(--cell); }
 body.compact .tab.plus svg { width: 16px; height: 16px; }
 
-body.compact .tile { flex: none; width: var(--cell); height: var(--cell); padding: 0; gap: 0; justify-content: center; border-radius: calc(var(--cell) * .32); }
+body.compact .tile { flex: none; width: var(--cell); height: var(--cell); padding: 0; gap: 0; justify-content: center; border-radius: var(--r-tile, calc(var(--cell) * .32 * var(--rk, 1))); }
 body.compact .tile .name { display: none; }
 body.compact .tile .ico { transition: transform .2s cubic-bezier(.3, 1.4, .5, 1), box-shadow .2s; }
 body.compact .tile:hover .ico { transform: translateY(-2px) scale(1.08); }
@@ -540,10 +540,10 @@ body.compact #grid, body.compact header { overscroll-behavior: contain; }
 /* ---------- badge = cabeçalho recolhido: o mesmo ícone, na mesma posição ---------- */
 body.badge #panel { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 html body.badge #panel, html body.badge[data-material] #panel { background: none !important; box-shadow: none !important; border-radius: 0; }
-#badge { position: relative; inset: auto; z-index: auto; width: 68px; height: 68px; padding: 8px; border-radius: 12px; place-items: initial; }
+#badge { position: relative; inset: auto; z-index: auto; width: 68px; height: 68px; padding: 8px; border-radius: var(--r-badge, calc(12px * var(--rk, 1))); place-items: initial; }
 body.badge #badge { display: block; animation: none; }
 /* ícone do badge e do cabeçalho: a MESMA medida, raio e sombra (52 px, raio 12) */
-#badge img, #dockhead img { width: 52px; height: 52px; display: block; border-radius: 12px; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+#badge img, #dockhead img { width: 52px; height: 52px; display: block; border-radius: var(--r-badge, calc(12px * var(--rk, 1))); object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
 #badge img { position: static; inset: auto; }
 
 /* cabeçalho da barra do menu lateral: o ícone do app (o badge "sobe" até aqui ao expandir) */
@@ -567,7 +567,7 @@ body.compact #content.from-badge > :not(#dockhead) { opacity: 0; pointer-events:
 body.compact .tab.plus svg { width: 18px; height: 18px; }
 
 /* ---------- aba Layout: cartões, botões com ícone e mini-mapa de monitores ---------- */
-.card { background: var(--surface); border-radius: 16px; padding: 13px 14px 12px; margin: 0 0 10px; }
+.card { background: var(--surface); border-radius: var(--r-menu, calc(16px * var(--rk, 1))); padding: 13px 14px 12px; margin: 0 0 10px; }
 .card h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: calc(11.5px * var(--fs, 1)); font-weight: 600; letter-spacing: .7px; text-transform: uppercase; color: var(--muted); }
 .card h4 svg { flex: none; opacity: .85; }
 .card .seg { background: var(--surface-2); margin: 0 6px 6px 0; }
@@ -592,13 +592,14 @@ body.compact .tab.plus svg { width: 18px; height: 18px; }
 .monmap + .note { text-align: center; }
 
 /* ---------- variante do tema (cores primária/secundária invertidas) ---------- */
+.theme .ft { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-right: 6px; }
+.theme .ft .nm { flex: 1; min-width: 0; padding-right: 0; }
 .theme .swap {
-  position: absolute; top: 6px; right: 6px; z-index: 2; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
-  background: rgba(0,0,0,.42); color: #fff; opacity: .55; transition: opacity .15s, background .15s, transform .2s cubic-bezier(.3, 1.4, .5, 1);
+  flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+  background: var(--surface-2); color: var(--muted); transition: background .15s, color .15s, transform .2s cubic-bezier(.3, 1.4, .5, 1);
 }
-.theme:hover .swap, .theme.sel .swap { opacity: 1; }
 .theme .swap:hover { background: var(--accent2); color: var(--on-accent); transform: rotate(180deg); }
-.theme.swapped .swap { opacity: 1; background: var(--accent2); color: var(--on-accent); }
+.theme.swapped .swap { background: var(--accent2); color: var(--on-accent); }
 
 /* ---------- janela de configurações (menu lateral): só a barra de título e as configurações ---------- */
 body.settings-window #content > :not(#titlebar) { display: none; }
@@ -607,3 +608,15 @@ body.settings-window .brand { display: flex; }
 body.settings-window #pin, body.settings-window #gear { display: none; }
 html body.settings-window #panel { background: rgb(var(--bg-rgb) / max(var(--alpha, var(--alpha-base)), .88)) !important; }
 body.settings-window #settings { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ---------- menu lateral: sem sombra em volta do badge e dos apps ---------- */
+body.compact .tile .ico, body.compact .tile:hover .ico, body.compact .tile.lifted .ico { box-shadow: none; }
+body.compact .tile .ico img { filter: none; }
+body.compact #dockhead img, body.compact #badge img, body.badge #badge img { filter: none; }
+body.badge #badge svg { filter: none; }
+
+/* ---------- arredondamento: opções "padrão" nas linhas com controle deslizante ---------- */
+.slider .link[hidden] { display: none; }
+
+/* altura da janela mudando: a grade não mostra barra de rolagem (evita reflow das colunas) */
+body.fitting #grid { overflow-y: hidden; }

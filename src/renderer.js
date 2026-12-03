@@ -377,6 +377,7 @@ function applySettings(s) {
   const iconSrc = `assets/icons/${effectiveIcon(s)}.svg`; // badge e cabeçalho mostram o ícone do app (automático ou escolhido)
   if ($('headIcon').getAttribute('src') !== iconSrc) { $('headIcon').src = iconSrc; $('badgeImg').src = iconSrc; }
   applyLayout(s.iconSize, s.showLabels, s.fontScale || 1);
+  applyRadius(s);
   $('fontScale').value = Math.round((s.fontScale || 1) * 100);
   $('fontScaleOut').textContent = Math.round((s.fontScale || 1) * 100) + '%';
   $('fontScaleReset').style.visibility = (s.fontScale || 1) === 1 ? 'hidden' : 'visible';
@@ -464,6 +465,48 @@ function buildMonitors() {
     + (list.length > 1 ? ` · ${list.length} monitores` : '');
 }
 
+// arredondamento: "general" (% do padrão) multiplica todos; cada nível pode ser fixado em px
+const RADII = [
+  { key: 'general', label: 'Geral', unit: '%', max: 200, def: () => 100 },
+  { key: 'win', label: 'Janela e barra', unit: 'px', max: 48, def: () => 28, v: '--r-win' },
+  { key: 'tile', label: 'Apps (célula)', unit: 'px', max: 40, def: () => 16, v: '--r-tile' },
+  { key: 'ico', label: 'Ícones', unit: 'px', max: 40, def: () => Math.round((parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ico-radius')) || 14) * (state.settings.iconSize || 58) / 58), v: '--r-ico' },
+  { key: 'badge', label: 'Badge e cabeçalho', unit: 'px', max: 26, def: () => 12, v: '--r-badge' },
+  { key: 'menu', label: 'Menus e cartões', unit: 'px', max: 30, def: () => 16, v: '--r-menu' },
+];
+function applyRadius(s) {
+  const r = s.radius || {}, root = document.documentElement;
+  root.style.setProperty('--rk', String((r.general ?? 100) / 100));
+  for (const d of RADII) if (d.v) { if (r[d.key] === undefined) root.style.removeProperty(d.v); else root.style.setProperty(d.v, r[d.key] + 'px'); }
+  for (const d of RADII) {
+    const row = document.querySelector(`#radiusRows [data-k="${d.key}"]`);
+    if (!row) continue;
+    const val = r[d.key] ?? d.def();
+    row.querySelector('input').value = val;
+    row.querySelector('output').textContent = val + d.unit;
+    row.querySelector('.link').style.visibility = r[d.key] === undefined ? 'hidden' : 'visible';
+  }
+}
+function buildRadiusRows() {
+  for (const d of RADII) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.dataset.k = d.key;
+    row.innerHTML = '<label></label><div class="slider"><input type="range" min="0" step="1"><output></output><button class="link" data-tip="Voltar ao padrão">padrão</button></div>';
+    row.querySelector('label').textContent = d.label;
+    const inp = row.querySelector('input'), out = row.querySelector('output');
+    inp.max = d.max;
+    inp.addEventListener('input', () => {
+      out.textContent = inp.value + d.unit;
+      const root = document.documentElement;
+      if (d.key === 'general') root.style.setProperty('--rk', String(inp.value / 100)); else root.style.setProperty(d.v, inp.value + 'px');
+    });
+    inp.addEventListener('change', () => save({ radius: { [d.key]: Number(inp.value) } }));
+    row.querySelector('.link').addEventListener('click', () => save({ radius: { [d.key]: null } }));
+    $('radiusRows').appendChild(row);
+  }
+}
+
 // tamanho dos ícones e nomes: tudo vira variável CSS e a grade se reorganiza sozinha
 function applyLayout(size, labels, fs = state.settings.fontScale || 1) {
   const root = document.documentElement;
@@ -539,7 +582,7 @@ function fitCompactBar(L) {
   }, 360);
 }
 
-let fitRaf = 0;
+let fitRaf = 0, fitHold = 0;
 const GUTTER = 290; // espaço ao lado/abaixo da barra compacta, para popovers e dicas
 function fitWindow() {
   if (IS_SETTINGS_WINDOW) return; // a janela de configurações tem tamanho fixo (definido pelo main)
@@ -557,7 +600,19 @@ function fitWindow() {
     const rows = Math.max(1, Math.ceil((state.apps.length + (state.recent ? 0 : 1)) / cols));
     const natural = 112 + rows * (rowH + 8); // barra + abas + linhas + respiro
     const min = (settingsOpen() || pickerOpen()) ? 560 : (L.mode === 'dock' ? 190 : 250);
-    window.taiga.resize(Math.max(natural, min), w);
+    const target = Math.max(natural, min);
+    // a janela anima o tamanho nativamente e o conteúdo chega com atraso: ao ENCOLHER, o painel ficaria maior que a
+    // janela por alguns quadros (corte/pisca). Então o painel já assume a altura final e a janela só o alcança.
+    const panel = $('panel');
+    const final = Math.min(860, Math.max(300, target)); // o main limita a altura entre 300 e 860
+    clearTimeout(fitHold);
+    document.body.classList.add('fitting'); // sem barra de rolagem piscando enquanto a altura muda
+    if (final + 4 < panel.offsetHeight && animOn()) {
+      panel.style.height = final + 'px'; // o painel mede exatamente a altura pedida à janela
+      $('panel').style.transition = 'none';
+    } else if (final > panel.offsetHeight) panel.style.height = ''; // crescendo: o painel volta a acompanhar a janela
+    fitHold = setTimeout(() => { $('panel').style.height = ''; $('panel').style.transition = ''; document.body.classList.remove('fitting'); }, 330);
+    window.taiga.resize(target, w);
   });
 }
 
@@ -629,7 +684,10 @@ function buildSettings() {
     swap.dataset.tip = 'Inverter cores: a secundária vira a primária';
     swap.append(icon('arrow-left-right', 13, 2.2));
     swap.addEventListener('click', (e) => { e.stopPropagation(); save({ theme: t.id, themeSwap: { [t.id]: !(state.settings.themeSwap || {})[t.id] } }); });
-    b.append(sw, nm, swap);
+    const ft = document.createElement('div'); // rodapé do card: nome do tema + botão de inverter
+    ft.className = 'ft';
+    ft.append(nm, swap);
+    b.append(sw, ft);
     b.addEventListener('click', () => save({ theme: t.id }));
     wrap.appendChild(b);
   }
@@ -676,6 +734,7 @@ function buildSettings() {
   $('openPicker').append(icon('store', 14), document.createTextNode('Escolher app…'));
   $('openPicker').addEventListener('click', openPicker);
   $('blur').addEventListener('change', (e) => save({ closeOnBlur: e.target.checked }));
+  buildRadiusRows();
   buildAppIcons();
   $('iconShortcuts').addEventListener('change', (e) => save({ iconShortcuts: e.target.checked }));
   $('animations').addEventListener('change', (e) => save({ animations: e.target.checked }));
