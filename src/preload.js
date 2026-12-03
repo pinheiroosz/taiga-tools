@@ -11,7 +11,6 @@ contextBridge.exposeInMainWorld('taiga', {
   listInstalled: (force) => ipcRenderer.invoke('apps:installed', !!force),
   installedIcon: (id) => ipcRenderer.invoke('apps:installedIcon', id),
   addInstalled: (items) => ipcRenderer.invoke('apps:addInstalled', items),
-  pick: () => ipcRenderer.invoke('apps:pick'),
   detect: () => ipcRenderer.invoke('apps:detect'),
   reorder: (from, to) => ipcRenderer.invoke('apps:reorder', from, to),
   renameApp: (id, name) => ipcRenderer.invoke('apps:rename', id, name),

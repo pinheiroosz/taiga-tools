@@ -243,14 +243,57 @@ function psJson(script) {
 // store = app empacotado da Microsoft Store; pwa = site instalado pelo Chrome/Edge; desktop = programa comum
 const installedKind = (id) => (/_crx_/i.test(id) ? 'pwa' : id.includes('!') ? 'store' : 'desktop');
 
+// atalhos (.lnk) e executáveis (.exe) soltos: Menu Iniciar, Área de Trabalho e as pastas de programas.
+// kind: 'shortcut' | 'exe'. O identificador é "f:" + caminho (os apps do Start usam o AppUserModelID).
+const FILE_ID = 'f:';
+const NOISE = /unins|uninst|desinstal|remove|setup|install|updat|upgrade|crash|helper|redist|vcredist|dotnet|elevat|notification|repair|migrat|service|launcher_?host|chrome_proxy|cef|webview|stub|report|diagnos|support|eula|readme|licen/i;
+async function scanDir(dir, depth, exts, out, limit) {
+  if (depth < 0 || out.length >= limit) return;
+  let items;
+  try { items = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return; }
+  const dirs = [];
+  for (const it of items) {
+    const full = path.join(dir, it.name);
+    if (it.isDirectory()) { if (!/^(windows|\$|node_modules|\.|cache|temp|logs?|locales?|resources|plugins?|runtime|jre|bin32)/i.test(it.name)) dirs.push(full); continue; }
+    const ext = path.extname(it.name).toLowerCase();
+    if (exts.includes(ext) && !NOISE.test(it.name)) out.push({ file: full, ext });
+  }
+  for (let i = 0; i < dirs.length; i += 8) await Promise.all(dirs.slice(i, i + 8).map((d) => scanDir(d, depth - 1, exts, out, limit)));
+}
+async function scanFiles() {
+  const env = process.env, home = env.USERPROFILE || '';
+  const jobs = [];
+  const lnk = [], exe = [];
+  const startMenus = [path.join(env.ProgramData || 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs'), path.join(env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs')];
+  const desktops = [path.join(home, 'Desktop'), path.join(env.PUBLIC || 'C:\\Users\\Public', 'Desktop'), path.join(home, 'OneDrive', 'Desktop')];
+  startMenus.forEach((d) => jobs.push(scanDir(d, 4, ['.lnk'], lnk, 1500)));
+  desktops.forEach((d) => jobs.push(scanDir(d, 1, ['.lnk', '.exe'], lnk, 500)));
+  [env.ProgramW6432 || env.ProgramFiles, env['ProgramFiles(x86)'], path.join(env.LOCALAPPDATA || '', 'Programs')]
+    .filter(Boolean).forEach((d) => jobs.push(scanDir(d, 2, ['.exe'], exe, 2500)));
+  await Promise.all(jobs);
+  const out = [], seenPath = new Set();
+  for (const { file, ext } of [...lnk, ...exe]) {
+    const key = file.toLowerCase();
+    if (seenPath.has(key)) continue;
+    seenPath.add(key);
+    out.push({ name: path.basename(file, ext), id: FILE_ID + file, kind: ext === '.lnk' ? 'shortcut' : 'exe' });
+  }
+  return out;
+}
+
 let installedCache = { at: 0, list: [] };
 async function listInstalled(force) {
   if (!force && installedCache.list.length && Date.now() - installedCache.at < 60000) return installedCache.list;
-  const raw = await psJson('Get-StartApps | Sort-Object Name | ConvertTo-Json -Compress');
+  const [raw, files] = await Promise.all([psJson('Get-StartApps | Sort-Object Name | ConvertTo-Json -Compress'), scanFiles().catch(() => [])]);
   const seen = new Set();
-  const list = (Array.isArray(raw) ? raw : raw ? [raw] : [])
+  const apps = (Array.isArray(raw) ? raw : raw ? [raw] : [])
     .filter((x) => x && x.Name && x.AppID && !seen.has(x.AppID) && seen.add(x.AppID))
     .map((x) => ({ name: String(x.Name), id: String(x.AppID), kind: installedKind(String(x.AppID)) }));
+  // arquivos com o mesmo nome de um app do Menu Iniciar (ou de outro arquivo já listado) são o mesmo programa: não repete
+  const names = new Set(apps.map((x) => x.name.toLowerCase()));
+  const extra = files.filter((f) => { const n = f.name.toLowerCase(); if (names.has(n)) return false; names.add(n); return true; })
+    .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'shortcut' ? -1 : 1));
+  const list = [...apps, ...extra].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
   if (list.length) installedCache = { at: Date.now(), list };
   return list.length ? list : installedCache.list;
 }
@@ -311,6 +354,11 @@ const installedIconCache = new Map();
 async function installedIcon(appId) {
   if (installedIconCache.has(appId)) return installedIconCache.get(appId);
   let url = '';
+  if (appId.startsWith(FILE_ID)) { // atalho/executável solto
+    url = await iconFor({ path: appId.slice(FILE_ID.length) });
+    installedIconCache.set(appId, url);
+    return url;
+  }
   if (appId.includes('!')) {
     const [family, aid] = appId.split('!');
     const loc = (await getAppxLocations())[family];
@@ -336,6 +384,13 @@ function addInstalled(items) {
   for (const it of Array.isArray(items) ? items : []) {
     const appId = String(it && it.id || '');
     const name = String(it && it.name || '').trim().slice(0, 40);
+    if (appId.startsWith(FILE_ID)) { // atalho/executável: entra pelo caminho, como os arquivos adicionados antes
+      const p = appId.slice(FILE_ID.length);
+      if (!name || !fs.existsSync(p) || folder.apps.some((a) => a.path.toLowerCase() === p.toLowerCase())) continue;
+      folder.apps.push({ id: newId(), name, path: p });
+      added++;
+      continue;
+    }
     if (!appId || !name || folder.apps.some((a) => a.appId === appId)) continue;
     folder.apps.push({ id: newId(), name, path: shellPath(appId), appId });
     added++;
@@ -918,26 +973,12 @@ function registerIpc() {
     return err;
   });
 
-  ipcMain.handle('apps:pick', async () => {
-    dialogOpen = true;
-    try {
-      const res = await dialog.showOpenDialog(win, {
-        title: 'Adicionar aplicativos',
-        properties: ['openFile', 'multiSelections'],
-        filters: [{ name: 'Aplicativos e atalhos', extensions: ['exe', 'lnk', 'bat', 'cmd', 'jar'] }],
-      });
-      return res.canceled ? 0 : addPaths(res.filePaths);
-    } finally {
-      dialogOpen = false;
-      win.focus();
-    }
-  });
-
   // apps instalados: lista, ícone sob demanda (a lista é grande) e adicionar vários de uma vez
   ipcMain.handle('apps:installed', async (_e, force) => {
     const list = await listInstalled(!!force);
-    const have = new Set(store.folders.flatMap((f) => f.apps.map((a) => a.appId).filter(Boolean)));
-    return { list: list.map((x) => ({ ...x, added: have.has(x.id) })), folder: targetFolder().name };
+    const have = new Set(store.folders.flatMap((f) => f.apps.map((a) => a.appId || FILE_ID + a.path).filter(Boolean)));
+    const haveLower = new Set([...have].map((x) => x.toLowerCase()));
+    return { list: list.map((x) => ({ ...x, added: haveLower.has(x.id.toLowerCase()) })), folder: targetFolder().name };
   });
   ipcMain.handle('apps:installedIcon', (_e, appId) => installedIcon(String(appId || '')));
   ipcMain.handle('apps:addInstalled', (_e, items) => addInstalled(items));

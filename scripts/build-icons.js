@@ -6,11 +6,18 @@ const { pathToFileURL } = require('url');
 
 // ícones da interface + ícones que podem ser escolhidos para as pastas
 const UI = ['plus', 'pin', 'settings', 'x', 'grip', 'external-link', 'pencil', 'trash', 'palette', 'check', 'undo-2', 'layout-grid', 'download', 'rotate-ccw-clock', 'app-window', 'file-plus', 'search', 'store', 'loader', 'ellipsis', 'type', 'layout-dashboard', 'shapes', 'layers', 'keyboard', 'folder-plus-corner', 'monitor','square','rotate-ccw', 'panel-left', 'panel-right', 'panel-top', 'mouse-pointer-click', 'arrow-left-right'];
-const FOLDER_ICONS = [
-  'folder', 'shield-exclamation-point', 'shield', 'bug', 'lock', 'key-round', 'terminal', 'network', 'wifi', 'radar',
-  'database', 'server', 'cloud', 'cpu', 'code-xml', 'git-branch', 'wrench', 'globe', 'compass', 'sparkles',
-  'bot', 'brain', 'layers', 'package', 'book-open', 'briefcase', 'rocket', 'zap', 'star', 'gamepad-2', 'headphones', 'image',
+const FOLDER_GROUPS = [
+  ['Geral', ['folder', 'folder-open', 'star', 'heart', 'bookmark', 'flag', 'archive', 'inbox', 'package', 'layers', 'puzzle', 'gift']],
+  ['Segurança', ['shield-exclamation-point', 'shield', 'bug', 'lock', 'key-round', 'vault', 'globe-lock', 'radar', 'terminal']],
+  ['Rede e dados', ['network', 'wifi', 'database', 'server', 'cloud', 'hard-drive', 'cpu', 'globe', 'link', 'share-2']],
+  ['Desenvolvimento e IA', ['code-xml', 'git-branch', 'wrench', 'cog', 'rocket', 'zap', 'bot', 'brain', 'sparkles']],
+  ['Comunicação', ['message-circle', 'messages-square', 'mail', 'phone', 'video', 'users', 'user', 'send', 'at-sign', 'megaphone', 'bell', 'headset']],
+  ['Mídia e jogos', ['image', 'camera', 'film', 'clapperboard', 'tv', 'radio', 'mic', 'headphones', 'gamepad-2', 'dices', 'swords', 'trophy']],
+  ['Trabalho e finanças', ['briefcase', 'calendar', 'clipboard-list', 'list-checks', 'file-text', 'calculator', 'chart-line', 'wallet', 'credit-card', 'banknote', 'bitcoin', 'shopping-cart', 'newspaper']],
+  ['Criação e estudo', ['palette', 'brush', 'pen-tool', 'scissors', 'printer', 'book-open', 'graduation-cap']],
+  ['Dia a dia', ['house', 'map-pin', 'plane', 'car', 'utensils', 'coffee', 'leaf', 'sun', 'moon', 'flame', 'dumbbell', 'smartphone', 'monitor', 'compass']],
 ];
+const FOLDER_ICONS = FOLDER_GROUPS.flatMap(([, list]) => list);
 const NAMES = [...new Set([...UI, ...FOLDER_ICONS])];
 
 (async () => {
@@ -29,6 +36,7 @@ const NAMES = [...new Set([...UI, ...FOLDER_ICONS])];
 
   // cria o <svg> de um ícone do Lucide; herda a cor do texto (currentColor)
   window.FOLDER_ICONS = ${JSON.stringify(FOLDER_ICONS)};
+  window.FOLDER_ICON_GROUPS = ${JSON.stringify(FOLDER_GROUPS)};
   window.icon = function (name, size = 16, strokeWidth = 2) {
     const svg = document.createElementNS(NS, 'svg');
     const attrs = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': strokeWidth, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'lucide lucide-' + name, 'aria-hidden': 'true' };

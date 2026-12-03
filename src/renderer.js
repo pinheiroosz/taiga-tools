@@ -241,17 +241,24 @@ function openFolderPopover(anchor, folder) {
   const showIcons = () => {
     const wrap = document.createElement('div');
     wrap.className = 'pop-icons';
-    for (const name of window.FOLDER_ICONS) {
-      const b = document.createElement('button');
-      b.className = name === (folder.icon || 'folder') ? 'sel' : '';
-      b.append(icon(name, 18));
-      b.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        await window.taiga.setFolderIcon(folder.id, name);
-        hidePopover();
-        refresh();
-      });
-      wrap.appendChild(b);
+    for (const [group, names] of window.FOLDER_ICON_GROUPS) {
+      const cap = document.createElement('div');
+      cap.className = 'pop-group';
+      cap.textContent = group;
+      wrap.appendChild(cap);
+      for (const name of names) {
+        const b = document.createElement('button');
+        b.className = name === (folder.icon || 'folder') ? 'sel' : '';
+        b.dataset.tip = name;
+        b.append(icon(name, 18));
+        b.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          await window.taiga.setFolderIcon(folder.id, name);
+          hidePopover();
+          refresh();
+        });
+        wrap.appendChild(b);
+      }
     }
     popEl.replaceChildren(popTitle('Ícone da pasta'), wrap);
     placeFloating(popEl, anchor, 8);
@@ -1131,7 +1138,7 @@ function tile(app, index) {
 }
 
 // ---------- seletor de apps instalados (Microsoft Store, PWA e programas do Windows) ----------
-const KIND_LABEL = { store: 'Store', pwa: 'PWA', desktop: 'Windows' };
+const KIND_LABEL = { store: 'Store', pwa: 'PWA', desktop: 'Windows', shortcut: 'Atalho', exe: 'Executável' };
 const pk = { list: [], selected: new Map(), filter: 'all', q: '', io: null };
 
 function openPicker() {
@@ -1147,7 +1154,7 @@ function openPicker() {
   fitWindow();
   const msg = document.createElement('div');
   msg.className = 'pk-msg';
-  msg.append(icon('loader', 22), document.createTextNode('Carregando apps instalados…'));
+  msg.append(icon('loader', 22), document.createTextNode('Procurando apps, atalhos e executáveis…'));
   msg.querySelector('svg').classList.add('spin');
   $('pkList').replaceChildren(msg);
   updatePickerFooter();
@@ -1207,7 +1214,8 @@ function pickerRow(x) {
 
 function renderPicker() {
   const q = pk.q.trim().toLowerCase();
-  const rows = pk.list.filter((x) => (pk.filter === 'all' || x.kind === pk.filter) && (!q || x.name.toLowerCase().includes(q)));
+  // "Todos" esconde os .exe soltos (são muitos e a maioria é auxiliar); eles aparecem em "Executáveis" ou ao buscar pelo nome
+  const rows = pk.list.filter((x) => (pk.filter === 'all' ? (q || x.kind !== 'exe') : x.kind === pk.filter) && (!q || x.name.toLowerCase().includes(q)));
   syncSeg('pkFilter', pk.filter);
   if (!rows.length) {
     const msg = document.createElement('div');
@@ -1249,11 +1257,6 @@ $('pkAdd').addEventListener('click', async () => {
   refresh({ animate: true });
 });
 
-async function pickFile() {
-  const n = await window.taiga.pick();
-  if (n) { toast(`${n} adicionado(s)`); refresh({ animate: true }); }
-}
-
 function addTile(index) {
   const b = document.createElement('div');
   b.className = 'tile add';
@@ -1264,12 +1267,7 @@ function addTile(index) {
   b.style.setProperty('--i', index);
   b.innerHTML = '<div class="ico"></div><span class="name">Adicionar</span>';
   b.querySelector('.ico').appendChild(icon('plus', 24, 1.6)); // o tamanho real vem do CSS (acompanha o slider de ícones)
-  // duas formas de adicionar: um app instalado (Store, PWA, Windows) ou um arquivo/atalho
-  b.addEventListener('click', () => openPopover(b, [
-    popTitle('Adicionar'),
-    popItem({ iconName: 'store', label: 'App instalado…', run: () => { hidePopover(); openPicker(); } }),
-    popItem({ iconName: 'file-plus', label: 'Arquivo ou atalho…', run: () => { hidePopover(); pickFile(); } }),
-  ]));
+  b.addEventListener('click', () => { hidePopover(); openPicker(); }); // um único seletor: apps instalados, atalhos e executáveis
   return b;
 }
 

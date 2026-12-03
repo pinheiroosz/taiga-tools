@@ -1,6 +1,6 @@
 {
   "name": "taiga",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": "Taiga: suas pastas, como uma floresta organizada.",
   "main": "src/main.js",
   "author": "Raven Ferramentas",

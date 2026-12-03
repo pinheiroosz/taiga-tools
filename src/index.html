@@ -190,7 +190,7 @@
 
     <section id="picker" aria-hidden="true" inert>
       <div class="pk-head">
-        <div><h3>Adicionar app instalado</h3><p id="pkWhere" class="pk-sub"></p></div>
+        <div><h3>Adicionar apps</h3><p id="pkWhere" class="pk-sub"></p></div>
         <button id="pkClose" class="icon-btn" aria-label="Fechar" data-tip="Fechar" data-kbd="Esc"><i data-icon="x" data-size="15" data-stroke="2.3"></i></button>
       </div>
       <div class="pk-search"><i data-icon="search" data-size="15"></i><input id="pkSearch" placeholder="Buscar pelo nome" spellcheck="false" autocomplete="off"></div>
@@ -199,6 +199,8 @@
         <button data-v="store" role="radio" data-tip="Apps da Microsoft Store (ChatGPT, Claude, Spotify...)">Store</button>
         <button data-v="pwa" role="radio" data-tip="Sites instalados como app pelo Chrome ou Edge">PWA</button>
         <button data-v="desktop" role="radio" data-tip="Programas instalados no Windows">Windows</button>
+        <button data-v="shortcut" role="radio" data-tip="Atalhos do Menu Iniciar e da Área de Trabalho">Atalhos</button>
+        <button data-v="exe" role="radio" data-tip="Executáveis (.exe) nas pastas de programas">Executáveis</button>
       </div>
       <div id="pkList" role="listbox" aria-multiselectable="true"></div>
       <div class="pk-foot"><span id="pkCount" class="pk-sub"></span><button id="pkAdd" class="btn primary" disabled>Adicionar</button></div>
