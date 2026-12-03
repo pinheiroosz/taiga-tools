@@ -528,3 +528,12 @@ html[data-tone="light"] .brand .mark.logo-on-light { display: block; }
 /* menu lateral compacto: a janela é maior que a barra (sobra espaço para popovers), então SÓ a barra tem fundo.
    Sem isto, Acrílico/Mica/Sólido pintavam a janela inteira como um retângulo ao lado da barra. */
 html body.compact #panel, html body.compact[data-material] #panel { background: none !important; box-shadow: none !important; }
+
+/* ---------- menu lateral compacto: o que não cabe na tela ROLA; o rodapé (fixar, configurações, fechar) fica sempre visível ----------
+   A grade do painel precisa de tamanho definido (minmax(0, 1fr)); com linha automática o max-height: 100% da barra era
+   ignorado e ela passava da tela, cortando o rodapé. */
+body.compact #panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+body.compact header { flex: 0 1 auto; min-height: 0; min-width: 0; overflow: auto; scrollbar-width: none; }
+body.compact header::-webkit-scrollbar { display: none; }
+body.compact #titlebar { flex: none; } /* rodapé nunca encolhe */
+body.compact #grid, body.compact header { overscroll-behavior: contain; }

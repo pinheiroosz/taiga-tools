@@ -775,10 +775,18 @@ function plusTab() {
   return b;
 }
 
+$('tabs').parentElement.addEventListener('wheel', (e) => { // barra horizontal: a roda rola as pastas para o lado
+  const h = $('tabs').parentElement;
+  if (document.body.classList.contains('compact') && nowLayout().edge === 'top' && e.deltaY && h.scrollWidth > h.clientWidth) { h.scrollLeft += e.deltaY; e.preventDefault(); }
+}, { passive: false });
 grid.addEventListener('wheel', (e) => { // barra horizontal: a roda rola para o lado
   if (document.body.classList.contains('compact') && state.settings.layout.edge === 'top' && e.deltaY) { grid.scrollLeft += e.deltaY; e.preventDefault(); }
 }, { passive: false });
-tabsEl.addEventListener('wheel', (e) => { if (e.deltaY) { tabsEl.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+tabsEl.addEventListener('wheel', (e) => {
+  // lista de pastas na horizontal (janela solta): a roda rola para o lado. No menu lateral vertical a rolagem é a normal.
+  const verticalBar = document.body.classList.contains('compact') && nowLayout().edge !== 'top';
+  if (e.deltaY && !verticalBar && tabsEl.scrollWidth > tabsEl.clientWidth) { tabsEl.scrollLeft += e.deltaY; e.preventDefault(); }
+}, { passive: false });
 
 // rola só a lista de abas (scrollIntoView rolaria também o painel e empurraria o cabeçalho para fora)
 function revealActiveTab() {
