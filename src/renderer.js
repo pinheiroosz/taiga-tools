@@ -39,6 +39,8 @@ const nowLayout = () => (IS_SETTINGS_WINDOW ? { mode: 'float', edge: 'left', ali
 const isDockMode = () => nowLayout().mode === 'dock';
 const pickerEl = $('picker');
 const pickerOpen = () => pickerEl.classList.contains('open');
+const welcomeEl = $('welcome');
+const welcomeOpen = () => welcomeEl.classList.contains('open');
 const isCompact = () => isDockMode() && !state.badge && !pickerOpen();
 let clickThrough = false;
 function setClickThrough(v) {
@@ -601,6 +603,7 @@ function fitCompactBar(L) {
 }
 
 let fitRaf = 0, fitHold = 0;
+let dragFolderId = null;
 const GUTTER = 290; // espaço ao lado/abaixo da barra compacta, para popovers e dicas
 function fitWindow() {
   if (IS_SETTINGS_WINDOW) return; // a janela de configurações tem tamanho fixo (definido pelo main)
@@ -617,7 +620,7 @@ function fitWindow() {
     const cols = Math.max(1, Math.floor((w - 44 + 4) / (tileW + 4)));
     const rows = Math.max(1, Math.ceil((state.apps.length + (state.recent ? 0 : 1)) / cols));
     const natural = 112 + rows * (rowH + 8); // barra + abas + linhas + respiro
-    const min = settingsOpen() ? 640 : pickerOpen() ? 560 : (L.mode === 'dock' ? 190 : 250);
+    const min = settingsOpen() ? 640 : (pickerOpen() || welcomeOpen()) ? 560 : (L.mode === 'dock' ? 190 : 250);
     const target = Math.max(natural, min);
     // a janela anima o tamanho nativamente e o conteúdo chega com atraso: ao ENCOLHER, o painel ficaria maior que a
     // janela por alguns quadros (corte/pisca). Então o painel já assume a altura final e a janela só o alcança.
@@ -749,7 +752,6 @@ function buildSettings() {
   for (const [id, key] of [['lmode', 'mode'], ['ledge', 'edge'], ['lalign', 'align'], ['lvis', 'visibility']]) {
     document.querySelectorAll(`#${id} button`).forEach((b) => b.addEventListener('click', () => lay({ [key]: b.dataset.v })));
   }
-  $('detect').append(icon('download', 14), document.createTextNode('Detectar instalados'));
   $('openPicker').append(icon('store', 14), document.createTextNode('Escolher app…'));
   $('openPicker').addEventListener('click', openPicker);
   $('blur').addEventListener('change', (e) => save({ closeOnBlur: e.target.checked }));
@@ -891,6 +893,42 @@ function tabButton(folder) {
   });
   b.addEventListener('dblclick', () => { if (!b._f.special) startRename(b._f.id); });
   b.addEventListener('contextmenu', (e) => { e.preventDefault(); openFolderPopover(b, b._f); });
+
+  // arrastar a aba reordena as pastas (Recentes fica fixa em primeiro)
+  b.draggable = !folder.special;
+  b.addEventListener('dragstart', (e) => {
+    if (b._f.special) { e.preventDefault(); return; }
+    dragFolderId = b._f.id;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', 'taiga-folder');
+    requestAnimationFrame(() => b.classList.add('dragging'));
+  });
+  b.addEventListener('dragend', () => { dragFolderId = null; tabsEl.querySelectorAll('.tab').forEach((t) => t.classList.remove('dragging', 'drop-before', 'drop-after')); });
+  const dropSide = (e) => {
+    const r = b.getBoundingClientRect();
+    const vertical = document.body.classList.contains('compact') && nowLayout().edge !== 'top';
+    return (vertical ? e.clientY < r.top + r.height / 2 : e.clientX < r.left + r.width / 2) ? 'before' : 'after';
+  };
+  b.addEventListener('dragover', (e) => {
+    if (!dragFolderId || b._f.special || b._f.id === dragFolderId) return;
+    e.preventDefault();
+    const side = dropSide(e);
+    b.classList.toggle('drop-before', side === 'before');
+    b.classList.toggle('drop-after', side === 'after');
+  });
+  b.addEventListener('dragleave', () => b.classList.remove('drop-before', 'drop-after'));
+  b.addEventListener('drop', async (e) => {
+    if (!dragFolderId || b._f.special || b._f.id === dragFolderId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const side = dropSide(e), id = dragFolderId;
+    dragFolderId = null;
+    b.classList.remove('drop-before', 'drop-after');
+    const from = state.folders.findIndex((f) => f.id === id);
+    let to = state.folders.findIndex((f) => f.id === b._f.id) + (side === 'after' ? 1 : 0);
+    if (from < to) to--; // tirar o item de lugar desloca os seguintes
+    if (await window.taiga.reorderFolder(id, to)) refresh();
+  });
 
   // soltar um app sobre a aba move o app para essa pasta
   b.addEventListener('dragover', (e) => { if (dragAppId && !b._f.special && b._f.id !== state.active) { e.preventDefault(); b.classList.add('over'); } });
@@ -1248,6 +1286,14 @@ function renderPicker() {
 $('pkSearch').addEventListener('input', (e) => { pk.q = e.target.value; renderPicker(); });
 document.querySelectorAll('#pkFilter button').forEach((b) => b.addEventListener('click', () => { pk.filter = b.dataset.v; renderPicker(); }));
 $('pkClose').addEventListener('click', closePicker);
+$('pkBrowse').append(icon('folder-open', 14), document.createTextNode('Procurar…'));
+$('pkBrowse').addEventListener('click', async () => { // plano B: explorador de arquivos nativo
+  const n = await window.taiga.pick();
+  if (!n) return;
+  closePicker();
+  toast(`${n} adicionado(s)`);
+  refresh({ animate: true });
+});
 $('pkAdd').addEventListener('click', async () => {
   const items = [...pk.selected.values()].map(({ id, name }) => ({ id, name }));
   if (!items.length) return;
@@ -1256,6 +1302,80 @@ $('pkAdd').addEventListener('click', async () => {
   toast(r.added ? `${r.added} app(s) adicionado(s) em "${r.folder}"` : 'Esses apps já estavam adicionados');
   refresh({ animate: true });
 });
+
+// ---------- guia de boas-vindas (primeiro acesso): cria as primeiras pastas e adiciona um app ----------
+const SUGGESTED = [['Browsers', 'globe'], ['Chat', 'messages-square'], ['Mail', 'mail'], ['IAs', 'sparkles'], ['IDEs', 'code-xml'], ['Database', 'database'], ['CyberSec', 'shield-exclamation-point']];
+const wl = { sel: new Map(), cards: new Map(), done: false, folderName: '' };
+function wlStep(n) {
+  welcomeEl.querySelectorAll('.wl-step').forEach((el) => el.classList.toggle('on', Number(el.dataset.step) === n));
+}
+function wlCard(name, icn) {
+  const b = document.createElement('button');
+  b.className = 'wl-folder';
+  b.setAttribute('aria-pressed', 'false');
+  const tick = document.createElement('span');
+  tick.className = 'tick';
+  tick.append(icon('check', 10, 3.5));
+  const lab = document.createElement('span');
+  lab.textContent = name;
+  b.append(icon(icn, 24, 1.8), lab, tick);
+  b.addEventListener('click', () => {
+    if (wl.sel.has(name)) wl.sel.delete(name); else wl.sel.set(name, icn);
+    b.classList.toggle('sel', wl.sel.has(name));
+    b.setAttribute('aria-pressed', String(wl.sel.has(name)));
+    $('wlFolderNext').disabled = wl.sel.size === 0;
+  });
+  wl.cards.set(name, b);
+  return b;
+}
+function openWelcome() {
+  $('wlLogo').src = $('headIcon').getAttribute('src');
+  if (!$('wlFolders').children.length) $('wlFolders').append(...SUGGESTED.map(([n, i]) => wlCard(n, i)));
+  welcomeEl.classList.add('open');
+  welcomeEl.setAttribute('aria-hidden', 'false');
+  welcomeEl.inert = false;
+  document.body.classList.add('welcoming');
+  wlStep(1);
+  fitWindow();
+}
+function closeWelcome() {
+  wl.done = true;
+  welcomeEl.classList.remove('open');
+  welcomeEl.setAttribute('aria-hidden', 'true');
+  welcomeEl.inert = true;
+  document.body.classList.remove('welcoming');
+  fitWindow();
+  refresh({ animate: true });
+}
+function updateWelcomeAdded() {
+  const n = state.apps.length;
+  $('wlAdded').textContent = n ? `${n} app(s) na pasta "${wl.folderName}". Dá para adicionar mais a qualquer momento pelo botão + da pasta.` : '';
+  $('wlDone').textContent = n ? 'Concluir' : 'Pular';
+}
+$('wlStart').addEventListener('click', () => { wlStep(2); setTimeout(() => $('wlCustom').focus({ preventScroll: true }), 80); });
+$('wlCustomAdd').addEventListener('click', () => {
+  const name = $('wlCustom').value.trim().slice(0, 24);
+  if (!name) return;
+  $('wlCustom').value = '';
+  let card = wl.cards.get(name);
+  if (!card) { card = wlCard(name, 'folder'); $('wlFolders').appendChild(card); }
+  if (!wl.sel.has(name)) card.click();
+});
+$('wlCustom').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('wlCustomAdd').click(); } });
+$('wlSkip').addEventListener('click', async () => { await window.taiga.onboardingSkip(); closeWelcome(); });
+$('wlFolderNext').addEventListener('click', async () => {
+  const list = [...wl.sel].map(([name, icn]) => ({ name, icon: icn }));
+  if (!list.length) return;
+  wl.folderName = list[0].name;
+  await window.taiga.onboardingFolders(list); // as pastas passam a existir já aqui; a primeira fica aberta
+  await refresh();
+  $('wlFolderName').textContent = wl.folderName;
+  updateWelcomeAdded();
+  wlStep(3);
+});
+$('wlPick').append(icon('store', 16), document.createTextNode('Escolher apps…'));
+$('wlPick').addEventListener('click', () => openPicker());
+$('wlDone').addEventListener('click', closeWelcome);
 
 function addTile(index) {
   const b = document.createElement('div');
@@ -1303,6 +1423,8 @@ async function refresh({ animate = false } = {}) {
     $('gear').setAttribute('aria-pressed', String(!!s.settingsWindowOpen));
   }
   buildMonitors();
+  if (!IS_SETTINGS_WINDOW && s.onboarding && !welcomeOpen() && !wl.done) openWelcome();
+  if (welcomeOpen()) updateWelcomeAdded();
   $('version').textContent = 'v' + s.version;
   render(animate);
   return state;
@@ -1312,13 +1434,6 @@ async function launch(id) {
   const err = await window.taiga.launch(id);
   if (err) toast(err);
 }
-
-// detectar instalados (vão para a pasta ativa)
-$('detect').addEventListener('click', async () => {
-  const n = await window.taiga.detect();
-  toast(n ? `${n} aplicativo(s) encontrado(s)` : 'Nada novo encontrado no Menu Iniciar');
-  if (n) refresh({ animate: true });
-});
 
 // arrastar arquivos de fora
 let depth = 0;

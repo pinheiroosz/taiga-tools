@@ -635,3 +635,44 @@ body.clear.solid #panel { background: rgb(var(--bg-rgb)); }
 .pop-icons { max-height: min(340px, 60vh); overflow-y: auto; scrollbar-width: thin; }
 .pop-group { grid-column: 1 / -1; padding: 8px 6px 2px; font-size: calc(10.5px * var(--fs, 1)); font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
 .pop-group:first-child { padding-top: 2px; }
+
+/* ---------- plano B do seletor: explorador de arquivos ---------- */
+.pk-browse { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 12px; background: var(--surface); font-size: calc(12px * var(--fs, 1)); color: var(--muted); line-height: 1.35; }
+.pk-browse .btn { flex: none; }
+
+/* ---------- guia de boas-vindas ---------- */
+#welcome {
+  position: absolute; z-index: 30; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px;
+  background: rgb(var(--bg-rgb) / .96); opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .25s ease, visibility 0s .25s;
+}
+#welcome.open { opacity: 1; pointer-events: auto; visibility: visible; transition-delay: 0s; }
+body.compact #welcome, body.badge #welcome { display: none; }
+body.welcoming #picker { z-index: 35; }
+.wl-step { display: none; width: 100%; max-width: 480px; flex-direction: column; align-items: center; text-align: center; gap: 10px; }
+.wl-step.on { display: flex; animation: wlIn .35s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes wlIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.wl-step h2 { margin: 4px 0 0; font-size: calc(22px * var(--fs, 1)); font-weight: 600; color: var(--text); text-transform: none; letter-spacing: 0; }
+.wl-step p { margin: 0; font-size: calc(13.5px * var(--fs, 1)); line-height: 1.5; color: var(--muted); max-width: 400px; }
+.wl-step p b { color: var(--text); }
+.wl-step .wl-small { font-size: calc(12px * var(--fs, 1)); }
+.wl-logo { width: 84px; height: 84px; object-fit: contain; margin-bottom: 6px; }
+.wl-dots { display: inline-flex; gap: 6px; } .wl-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--surface-2); } .wl-dots i.on { background: var(--accent2); }
+#wlStart { margin-top: 14px; padding: 10px 26px; }
+#wlFolders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin-top: 6px; }
+.wl-folder { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px 10px; border-radius: 14px; border: 2px solid transparent; background: var(--surface); color: var(--text); cursor: pointer; font-size: calc(12.5px * var(--fs, 1)); font-weight: 500; position: relative; transition: transform .15s, border-color .15s, background .15s; }
+.wl-folder:hover { transform: translateY(-2px); background: var(--surface-2); }
+.wl-folder.sel { border-color: var(--accent2); background: color-mix(in srgb, var(--accent2) 18%, transparent); }
+.wl-folder .tick { position: absolute; top: 6px; right: 6px; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--border); color: transparent; }
+.wl-folder.sel .tick { background: var(--accent2); border-color: var(--accent2); color: var(--on-accent); }
+.wl-custom { display: flex; gap: 8px; width: 100%; }
+.wl-custom input { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: calc(13px * var(--fs, 1)); outline: none; user-select: text; -webkit-user-select: text; }
+.wl-custom input:focus { border-color: var(--accent2); }
+.wl-foot { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 8px; }
+.wl-pick { margin-top: 6px; padding: 12px 22px; }
+
+/* reordenar pastas arrastando as abas */
+.tab.dragging { opacity: .4; }
+.tab.drop-before { box-shadow: -3px 0 0 var(--accent2); }
+.tab.drop-after { box-shadow: 3px 0 0 var(--accent2); }
+body[data-edge="left"].compact .tab.drop-before, body[data-edge="right"].compact .tab.drop-before { box-shadow: 0 -3px 0 var(--accent2); }
+body[data-edge="left"].compact .tab.drop-after, body[data-edge="right"].compact .tab.drop-after { box-shadow: 0 3px 0 var(--accent2); }
