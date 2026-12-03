@@ -21,6 +21,7 @@ em pastas, no estilo das pastas do iOS, em vez de lotar a barra de tarefas.
 - Aba **Layout** unificada (monitor, modo, borda, tamanho dos ícones, nomes opcionais); temas com variante de cores invertidas;
   no menu lateral as configurações abrem numa janela própria e o menu segue visível, atualizando em tempo real.
 - Cantos arredondados configuráveis (geral e por nível: janela, apps, ícones, badge, menus); os ajustes numéricos têm botão "padrão"; opção de ocultar o fundo atrás dos ícones.
+- Janela sempre transparente, com cantos arredondados e sem sombra do sistema; Acrílico e Mica são um visual translúcido (sem desfoque do Windows).
 - Animações, abrir com o Windows, atalho global `Ctrl+Alt+S`.
 
 ## Identidade

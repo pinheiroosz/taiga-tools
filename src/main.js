@@ -533,7 +533,9 @@ const isOnDemand = () => isDock() && layout().visibility === 'ondemand';
 const isBadge = () => isOnDemand() && !expanded;
 // janela transparente: necessária para o vidro e para o menu lateral (barra + espaço livre para popovers).
 // Acrílico/Mica reais só funcionam em janela comum, por isso trocar entre os dois tipos recria a janela (sem piscar).
-const wantClear = () => store.settings.material === 'clear' || dockStored();
+// Todas as janelas são transparentes: só assim o app tem cantos arredondados (do tamanho que você escolher) e nenhuma sombra do
+// sistema. Acrílico e Mica viram um visual translúcido desenhado pelo app (o Windows só desfoca janelas comuns, que têm moldura e sombra).
+const wantClear = () => true;
 const desiredMargin = () => (!clearWin ? 0 : isBadge() ? BADGE_MARGIN : isDock() ? DOCK_MARGIN : GLASS_MARGIN);
 const margin = () => winMargin;
 const dockDisplay = () => screen.getAllDisplays().find((d) => d.id === layout().display) || screen.getPrimaryDisplay();
@@ -708,8 +710,12 @@ function applyGeometry({ smooth = false, place = false } = {}) {
   const m = winMargin;
   if (!isDock()) {
     const wb = win.getBounds(), cb = win.getContentBounds();
-    const w = WIDTH + 2 * m + (wb.width - cb.width);
-    const h = floatHeight + 2 * m + (wb.height - cb.height);
+    let w = WIDTH + 2 * m + (wb.width - cb.width);
+    let h = floatHeight + 2 * m + (wb.height - cb.height);
+    if (!place) { // arredondamento de DPI fracionário: não deixa a largura/altura oscilar 1–2 px a cada ajuste
+      if (Math.abs(wb.width - w) <= 2) w = wb.width;
+      if (Math.abs(wb.height - h) <= 2) h = wb.height;
+    }
     const o = place ? placementOrigin(w, h) : { x: wb.x, y: wb.y };
     const c = clampToDisplay(o.x, o.y, w, h); // não deixa a janela sair do monitor quando cresce
     moveWindowTo({ x: c.x, y: c.y, width: w, height: h }, smooth);

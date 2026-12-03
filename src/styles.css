@@ -626,3 +626,7 @@ body.no-plate .tile .ico, body.no-plate .tile:hover .ico { background: none; box
 body.no-plate .tile .ico img { width: calc(var(--ico, 58px) * .9); height: calc(var(--ico, 58px) * .9); }
 body.no-plate .tile.add .ico { border: 2px dashed var(--border); }
 #radiusRows .row.off { opacity: .45; }
+
+/* janela transparente com Acrílico/Mica/Sólido: fundo translúcido legível (sem desfoque do sistema) */
+body.clear:not([data-material="clear"]) #panel { background: rgb(var(--bg-rgb) / max(var(--alpha, var(--alpha-base)), .84)); }
+body.clear.solid #panel { background: rgb(var(--bg-rgb)); }

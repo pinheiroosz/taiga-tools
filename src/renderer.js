@@ -489,7 +489,7 @@ function applyRadius(s) {
     row.querySelector('.link').style.visibility = r[d.key] === undefined ? 'hidden' : 'visible';
   }
   // Acrílico/Mica: o canto da janela é desenhado pelo Windows, não pelo app (só Vidro e Menu lateral usam o raio da janela)
-  const osCorner = !state.windowClear && !storedDock() && s.material !== 'clear';
+  const osCorner = false;
   const w = document.querySelector('#radiusRows [data-k="win"]');
   if (w) { w.classList.toggle('off', osCorner); w.querySelector('input').disabled = osCorner; w.querySelector('label').dataset.tip = osCorner ? 'Em Acrílico/Mica o canto da janela é do Windows. Use Vidro ou o Menu lateral.' : ''; }
 }
