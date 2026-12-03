@@ -11,10 +11,9 @@ const GLOBAL_SHORTCUT = 'Control+Alt+S';
 const WIDTH = 560;
 
 // Atalhos do Menu Iniciar que a detecção automática reconhece
-const KNOWN = /\b(zap|zenmap|burp|wireshark|ghidra|metasploit|autopsy|fiddler|x64dbg|x32dbg|cutter|maltego|ettercap|angry ip|nessus|dnspy|ilspy|jadx|mitmproxy|hashcat|process monitor|process explorer|cyberchef)\b/i;
-const IGNORE = /uninstall|desinstal|remove|readme|manual|document|licen|help|ajuda|release notes/i;
 
 const DEFAULT_SETTINGS = {
+  badge: { size: 52, opacity: 100 }, // badge do menu lateral sob demanda: tamanho do ícone (px) e opacidade em repouso (%)
   iconBg: true,           // fundo (placa) atrás do ícone de cada app
   radius: {},             // arredondamento: general (% do padrão, 0–200) e, por nível, px (win, tile, ico, badge, menu); ausente = padrão
   themeSwap: {},          // por tema: true = variante com as cores primária e secundária invertidas
@@ -65,7 +64,7 @@ const storeFile = () => path.join(app.getPath('userData'), 'taiga.json');
 // (%APPDATA%rsenalrsenal.json). A cópia é só na primeira execução; o arquivo antigo fica intacto.
 function migrateLegacyData() {
   try {
-    if (fs.existsSync(storeFile())) return;
+    if (fs.existsSync(storeFile()) || process.env.TAIGA_NO_LEGACY) return; // TAIGA_NO_LEGACY: só para testar a primeira execução
     const legacy = path.join(app.getPath('appData'), 'arsenal', 'arsenal.json');
     if (!fs.existsSync(legacy)) return;
     fs.mkdirSync(path.dirname(storeFile()), { recursive: true });
@@ -120,11 +119,17 @@ function loadStore() {
       store.folders = [{ id: newId(), name: data.title || 'Segurança', apps: data.apps.map(({ id, name, path: p }) => ({ id, name, path: p })) }];
     }
   }
+  if (!data) { // primeira execução: sem pastas prontas; a interface mostra um guia de boas-vindas para criar as primeiras
+    store.folders = [{ id: 'recent', name: 'Recentes', icon: 'rotate-ccw-clock', special: 'recent', apps: [] }];
+    store.schema = 5;
+    store.onboarded = false;
+  } else if (store.onboarded === undefined) store.onboarded = true; // quem já usava o app não vê o guia
   store.settings = { ...DEFAULT_SETTINGS, ...(store.settings || {}) };
   store.settings.layout = { ...DEFAULT_SETTINGS.layout, ...(store.settings.layout || {}) };
   store.settings.themeSwap = { ...(store.settings.themeSwap || {}) };
   store.settings.radius = { ...(store.settings.radius || {}) };
-  if (!store.folders.length) store.folders = [{ id: newId(), name: 'Segurança', apps: [] }];
+  store.settings.badge = { ...DEFAULT_SETTINGS.badge, ...(store.settings.badge || {}) };
+  if (!store.folders.length) store.folders = [{ id: newId(), name: 'Apps', apps: [] }];
   migrateFolders();
   // identidade Taiga: quem nunca escolheu fonte passa para a Poppins (uma vez)
   if ((store.schema || 0) < 5) {
@@ -194,35 +199,6 @@ function addPaths(paths, folder = targetFolder()) {
   return added;
 }
 
-function walk(dir, depth, out) {
-  if (depth < 0) return;
-  let items;
-  try { items = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
-  for (const it of items) {
-    const full = path.join(dir, it.name);
-    if (it.isDirectory()) walk(full, depth - 1, out);
-    else if (it.name.toLowerCase().endsWith('.lnk') && KNOWN.test(it.name) && !IGNORE.test(it.name)) out.push(full);
-  }
-}
-
-function detect() {
-  const roots = [
-    path.join(process.env.ProgramData || 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
-    path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
-  ];
-  const found = [];
-  roots.forEach((r) => walk(r, 3, found));
-  // não repete o que já está em qualquer pasta
-  const seen = new Set(store.folders.flatMap((f) => f.apps.map((a) => a.name.toLowerCase())));
-  const unique = found.filter((f) => {
-    const n = path.basename(f, '.lnk').toLowerCase();
-    if (seen.has(n)) return false;
-    seen.add(n);
-    return true;
-  });
-  return addPaths(unique);
-}
-
 // ---------- apps instalados (Microsoft Store, PWA e programas do Menu Iniciar) ----------
 // Esses apps não têm .exe/.lnk para escolher: o Windows os abre por um identificador (AppUserModelID),
 // por exemplo "Claude_pzs8sxrjxfjjc!Claude". A lista vem do mesmo lugar do Menu Iniciar (Get-StartApps).
@@ -243,14 +219,61 @@ function psJson(script) {
 // store = app empacotado da Microsoft Store; pwa = site instalado pelo Chrome/Edge; desktop = programa comum
 const installedKind = (id) => (/_crx_/i.test(id) ? 'pwa' : id.includes('!') ? 'store' : 'desktop');
 
+// atalhos (.lnk) e executáveis (.exe) soltos: Menu Iniciar, Área de Trabalho e as pastas de programas.
+// kind: 'shortcut' | 'exe'. O identificador é "f:" + caminho (os apps do Start usam o AppUserModelID).
+const FILE_ID = 'f:';
+const NOISE = /unins|uninst|desinstal|remove|setup|install|updat|upgrade|crash|helper|redist|vcredist|dotnet|elevat|notification|repair|migrat|service|launcher_?host|chrome_proxy|cef|webview|stub|report|diagnos|support|eula|readme|licen/i;
+async function scanDir(dir, depth, exts, out, limit) {
+  if (depth < 0 || out.length >= limit) return;
+  let items;
+  try { items = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return; }
+  const dirs = [];
+  for (const it of items) {
+    const full = path.join(dir, it.name);
+    if (it.isDirectory()) { if (!/^(windows|\$|node_modules|\.|cache|temp|logs?|locales?|resources|plugins?|runtime|jre|bin32)/i.test(it.name)) dirs.push(full); continue; }
+    const ext = path.extname(it.name).toLowerCase();
+    if (exts.includes(ext) && !NOISE.test(it.name)) out.push({ file: full, ext });
+  }
+  for (let i = 0; i < dirs.length; i += 8) await Promise.all(dirs.slice(i, i + 8).map((d) => scanDir(d, depth - 1, exts, out, limit)));
+}
+async function scanFiles() {
+  const env = process.env, home = env.USERPROFILE || '';
+  const jobs = [];
+  const lnk = [], exe = [];
+  const startMenus = [path.join(env.ProgramData || 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs'), path.join(env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs')];
+  const desktops = [path.join(home, 'Desktop'), path.join(env.PUBLIC || 'C:\\Users\\Public', 'Desktop'), path.join(home, 'OneDrive', 'Desktop')];
+  startMenus.forEach((d) => jobs.push(scanDir(d, 4, ['.lnk'], lnk, 1500)));
+  desktops.forEach((d) => jobs.push(scanDir(d, 1, ['.lnk', '.exe'], lnk, 500)));
+  [env.ProgramW6432 || env.ProgramFiles, env['ProgramFiles(x86)'], path.join(env.LOCALAPPDATA || '', 'Programs')]
+    .filter(Boolean).forEach((d) => jobs.push(scanDir(d, 2, ['.exe'], exe, 2500)));
+  await Promise.all(jobs);
+  const out = [], seenPath = new Set();
+  for (const { file, ext } of [...lnk, ...exe]) {
+    const key = file.toLowerCase();
+    if (seenPath.has(key)) continue;
+    seenPath.add(key);
+    out.push({ name: path.basename(file, ext), id: FILE_ID + file, kind: ext === '.lnk' ? 'shortcut' : 'exe' });
+  }
+  return out;
+}
+
 let installedCache = { at: 0, list: [] };
 async function listInstalled(force) {
   if (!force && installedCache.list.length && Date.now() - installedCache.at < 60000) return installedCache.list;
-  const raw = await psJson('Get-StartApps | Sort-Object Name | ConvertTo-Json -Compress');
+  const [raw, files] = await Promise.all([psJson('Get-StartApps | Sort-Object Name | ConvertTo-Json -Compress'), scanFiles().catch(() => [])]);
   const seen = new Set();
-  const list = (Array.isArray(raw) ? raw : raw ? [raw] : [])
+  const apps = (Array.isArray(raw) ? raw : raw ? [raw] : [])
     .filter((x) => x && x.Name && x.AppID && !seen.has(x.AppID) && seen.add(x.AppID))
     .map((x) => ({ name: String(x.Name), id: String(x.AppID), kind: installedKind(String(x.AppID)) }));
+  // o mesmo programa pode aparecer como app do Menu Iniciar, atalho e executável: mostra uma vez só.
+  // Atalho (.lnk) vale mais que o item "Windows" do Menu Iniciar (alguns trazem o identificador errado, como o do Docker Desktop,
+  // que aponta para as configurações); o .exe só entra se nada com o mesmo nome já existe.
+  const shortcuts = [], shortNames = new Set();
+  for (const f of files) if (f.kind === 'shortcut' && !shortNames.has(f.name.toLowerCase())) { shortNames.add(f.name.toLowerCase()); shortcuts.push(f); }
+  const keptApps = apps.filter((x) => x.kind !== 'desktop' || !shortNames.has(x.name.toLowerCase()));
+  const names = new Set([...keptApps.map((x) => x.name.toLowerCase()), ...shortNames]);
+  const exes = files.filter((f) => f.kind === 'exe' && !names.has(f.name.toLowerCase()) && names.add(f.name.toLowerCase()));
+  const list = [...keptApps, ...shortcuts, ...exes].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
   if (list.length) installedCache = { at: Date.now(), list };
   return list.length ? list : installedCache.list;
 }
@@ -311,6 +334,11 @@ const installedIconCache = new Map();
 async function installedIcon(appId) {
   if (installedIconCache.has(appId)) return installedIconCache.get(appId);
   let url = '';
+  if (appId.startsWith(FILE_ID)) { // atalho/executável solto
+    url = await iconFor({ path: appId.slice(FILE_ID.length) });
+    installedIconCache.set(appId, url);
+    return url;
+  }
   if (appId.includes('!')) {
     const [family, aid] = appId.split('!');
     const loc = (await getAppxLocations())[family];
@@ -336,6 +364,13 @@ function addInstalled(items) {
   for (const it of Array.isArray(items) ? items : []) {
     const appId = String(it && it.id || '');
     const name = String(it && it.name || '').trim().slice(0, 40);
+    if (appId.startsWith(FILE_ID)) { // atalho/executável: entra pelo caminho, como os arquivos adicionados antes
+      const p = appId.slice(FILE_ID.length);
+      if (!name || !fs.existsSync(p) || folder.apps.some((a) => a.path.toLowerCase() === p.toLowerCase())) continue;
+      folder.apps.push({ id: newId(), name, path: p });
+      added++;
+      continue;
+    }
     if (!appId || !name || folder.apps.some((a) => a.appId === appId)) continue;
     folder.apps.push({ id: newId(), name, path: shellPath(appId), appId });
     added++;
@@ -426,6 +461,7 @@ async function buildState() {
   })));
   return {
     active: folder.id,
+    onboarding: store.onboarded === false,
     recent: isSpecial(folder),
     folders: store.folders.map((f) => ({ id: f.id, name: f.name, icon: f.icon || 'folder', special: f.special || null, count: isSpecial(f) ? recentApps().length : f.apps.length })),
     apps,
@@ -510,7 +546,7 @@ function reconcileSettingsSurface() {
 const GLASS_MARGIN = 32;   // janela solta transparente
 const DOCK_MARGIN = 18;    // menu lateral expandido
 const BADGE_MARGIN = 18;   // badge recolhido: mesma margem do menu expandido, assim o ícone não muda de lugar ao expandir/recolher
-const BADGE_SIZE = 68;     // área do badge = barra recolhida: ícone de 52 px + 8 px de preenchimento (igual ao da barra)
+const badgeSize = () => (store.settings.badge.size || 52) + 16; // área do badge = barra recolhida: ícone + 8 px de preenchimento de cada lado
 const DOCK_GAP = 10;       // distância do painel até a borda da tela
 let clearWin = false;      // a janela atual é transparente?
 let winMargin = 0;         // margem realmente aplicada à janela atual
@@ -721,7 +757,7 @@ function applyGeometry({ smooth = false, place = false } = {}) {
     moveWindowTo({ x: c.x, y: c.y, width: w, height: h }, smooth);
     return;
   }
-  const size = isBadge() ? BADGE_SIZE + 2 * m : null;
+  const size = isBadge() ? badgeSize() + 2 * m : null;
   const w = size ?? dockContent.w + 2 * m;
   const h = size ?? dockContent.h + 2 * m;
   moveWindowTo(dockBounds(w, h, m), smooth);
@@ -878,6 +914,41 @@ function registerIpc() {
     saveStore();
     return f.id;
   });
+  // reordenar pastas (Recentes fica sempre em primeiro)
+  ipcMain.handle('folder:reorder', (_e, id, to) => {
+    const from = store.folders.findIndex((f) => f.id === id);
+    if (from < 0 || isSpecial(store.folders[from])) return false;
+    const first = store.folders.findIndex((f) => !isSpecial(f));
+    const dest = Math.max(first < 0 ? 0 : first, Math.min(store.folders.length - 1, Number(to) | 0));
+    if (dest === from) return false;
+    const [f] = store.folders.splice(from, 1);
+    store.folders.splice(dest, 0, f);
+    saveStore();
+    return true;
+  });
+  // guia de boas-vindas: cria as pastas escolhidas e encerra o guia (a primeira fica aberta)
+  ipcMain.handle('onboarding:folders', (_e, list) => {
+    const made = [];
+    for (const it of (Array.isArray(list) ? list : []).slice(0, 12)) {
+      const name = String(it && it.name || '').trim().slice(0, 24);
+      const icon = /^[a-z0-9-]{1,40}$/.test(String(it && it.icon)) ? it.icon : 'folder';
+      if (!name || store.folders.some((f) => f.name.toLowerCase() === name.toLowerCase())) continue;
+      const f = { id: newId(), name, icon, apps: [] };
+      store.folders.push(f);
+      made.push(f.id);
+    }
+    if (!store.folders.some((f) => !isSpecial(f))) { const f = { id: newId(), name: 'Apps', icon: 'folder', apps: [] }; store.folders.push(f); made.push(f.id); }
+    store.onboarded = true;
+    if (made.length) store.active = made[0];
+    saveStore();
+    return made[0] || null;
+  });
+  ipcMain.handle('onboarding:skip', () => { // só marca como visto (cria uma pasta "Apps" para o app ter onde guardar)
+    if (!store.folders.some((f) => !isSpecial(f))) store.folders.push({ id: newId(), name: 'Apps', icon: 'folder', apps: [] });
+    store.onboarded = true;
+    store.active = (store.folders.find((f) => !isSpecial(f)) || store.folders[0]).id;
+    saveStore();
+  });
   ipcMain.handle('folder:rename', (_e, id, name) => {
     const f = folderById(id);
     if (!f) return;
@@ -918,6 +989,7 @@ function registerIpc() {
     return err;
   });
 
+  // plano B do seletor: o explorador de arquivos do Windows (para o que a varredura não encontrou)
   ipcMain.handle('apps:pick', async () => {
     dialogOpen = true;
     try {
@@ -936,14 +1008,14 @@ function registerIpc() {
   // apps instalados: lista, ícone sob demanda (a lista é grande) e adicionar vários de uma vez
   ipcMain.handle('apps:installed', async (_e, force) => {
     const list = await listInstalled(!!force);
-    const have = new Set(store.folders.flatMap((f) => f.apps.map((a) => a.appId).filter(Boolean)));
-    return { list: list.map((x) => ({ ...x, added: have.has(x.id) })), folder: targetFolder().name };
+    const have = new Set(store.folders.flatMap((f) => f.apps.map((a) => a.appId || FILE_ID + a.path).filter(Boolean)));
+    const haveLower = new Set([...have].map((x) => x.toLowerCase()));
+    return { list: list.map((x) => ({ ...x, added: haveLower.has(x.id.toLowerCase()) })), folder: targetFolder().name };
   });
   ipcMain.handle('apps:installedIcon', (_e, appId) => installedIcon(String(appId || '')));
   ipcMain.handle('apps:addInstalled', (_e, items) => addInstalled(items));
 
   ipcMain.handle('apps:drop', (_e, paths) => addPaths(paths));
-  ipcMain.handle('apps:detect', () => detect());
 
   ipcMain.handle('apps:reorder', (_e, from, to) => {
     if (isSpecial(activeFolder())) return;
@@ -1086,6 +1158,10 @@ function registerIpc() {
     if ('iconSize' in p) s.iconSize = Math.min(96, Math.max(36, Math.round(Number(p.iconSize) || DEFAULT_SETTINGS.iconSize)));
     if ('fontScale' in p) s.fontScale = Math.round(Math.min(1.4, Math.max(0.8, Number(p.fontScale) || 1)) * 100) / 100;
     if (typeof p.iconBg === 'boolean') s.iconBg = p.iconBg;
+    if (p.badge && typeof p.badge === 'object') {
+      if ('size' in p.badge) s.badge.size = Math.min(64, Math.max(24, Math.round(Number(p.badge.size) || DEFAULT_SETTINGS.badge.size)));
+      if ('opacity' in p.badge) s.badge.opacity = Math.min(100, Math.max(10, Math.round(Number(p.badge.opacity) || DEFAULT_SETTINGS.badge.opacity)));
+    }
     if (typeof p.showLabels === 'boolean') s.showLabels = p.showLabels;
     if (p.layout && typeof p.layout === 'object') {
       const L = p.layout;
@@ -1127,10 +1203,7 @@ if (!app.requestSingleInstanceLock()) {
     if (process.platform === 'win32') app.setAppUserModelId(APP_ID); // agrupa na barra de tarefas com o atalho do Taiga
     migrateLegacyData();
     loadStore();
-    if (!store.initialized) {
-      detect();
-      store.initialized = true;
-    }
+    store.initialized = true;
     saveStore();
     registerIpc();
     createWindow();

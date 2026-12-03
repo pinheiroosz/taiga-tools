@@ -125,6 +125,19 @@
             </div>
           </div>
 
+          <div class="dock-only"><div class="card badge-only">
+            <h4><i data-icon="panel-left" data-size="15"></i>Badge (menu recolhido)</h4>
+            <div class="row">
+              <label for="badgeSize">Tamanho</label>
+              <div class="slider"><input type="range" id="badgeSize" min="24" max="64" step="2"><output id="badgeSizeOut"></output><button id="badgeSizeReset" class="link" data-tip="Voltar ao tamanho padrão">padrão</button></div>
+            </div>
+            <div class="row">
+              <label for="badgeOpacity">Opacidade em repouso<span class="sub">Quando o mouse não está sobre o badge. Ao passar o mouse ele fica opaco.</span></label>
+              <div class="slider"><input type="range" id="badgeOpacity" min="10" max="100" step="5"><output id="badgeOpacityOut"></output><button id="badgeOpacityReset" class="link" data-tip="Voltar ao padrão">padrão</button></div>
+            </div>
+            <div id="badgeRows"></div>
+          </div></div>
+
           <div class="card">
             <h4><i data-icon="shapes" data-size="15"></i>Ícones</h4>
             <div class="row">
@@ -153,11 +166,7 @@
         <!-- Aplicativos -->
         <div class="spane" data-s="apps" role="tabpanel">
           <div class="row">
-            <label>Procurar ferramentas instaladas<span class="sub">ZAP, Burp, Wireshark, Zenmap e outras no Menu Iniciar. Os novos entram na pasta aberta.</span></label>
-            <button id="detect" class="btn btn-icon"></button>
-          </div>
-          <div class="row">
-            <label>Adicionar app instalado<span class="sub">Apps da Microsoft Store (como ChatGPT e Claude), sites instalados como app (PWA) e programas do Windows, escolhidos de uma lista.</span></label>
+            <label>Adicionar apps<span class="sub">Apps da Microsoft Store, sites instalados como app (PWA), programas, atalhos e executáveis do Windows, escolhidos de uma lista.</span></label>
             <button id="openPicker" class="btn btn-icon"></button>
           </div>
         </div>
@@ -190,7 +199,7 @@
 
     <section id="picker" aria-hidden="true" inert>
       <div class="pk-head">
-        <div><h3>Adicionar app instalado</h3><p id="pkWhere" class="pk-sub"></p></div>
+        <div><h3>Adicionar apps</h3><p id="pkWhere" class="pk-sub"></p></div>
         <button id="pkClose" class="icon-btn" aria-label="Fechar" data-tip="Fechar" data-kbd="Esc"><i data-icon="x" data-size="15" data-stroke="2.3"></i></button>
       </div>
       <div class="pk-search"><i data-icon="search" data-size="15"></i><input id="pkSearch" placeholder="Buscar pelo nome" spellcheck="false" autocomplete="off"></div>
@@ -199,9 +208,39 @@
         <button data-v="store" role="radio" data-tip="Apps da Microsoft Store (ChatGPT, Claude, Spotify...)">Store</button>
         <button data-v="pwa" role="radio" data-tip="Sites instalados como app pelo Chrome ou Edge">PWA</button>
         <button data-v="desktop" role="radio" data-tip="Programas instalados no Windows">Windows</button>
+        <button data-v="shortcut" role="radio" data-tip="Atalhos do Menu Iniciar e da Área de Trabalho">Atalhos</button>
+        <button data-v="exe" role="radio" data-tip="Executáveis (.exe) nas pastas de programas">Executáveis</button>
       </div>
       <div id="pkList" role="listbox" aria-multiselectable="true"></div>
+      <div class="pk-browse"><span>Não encontrou o app que estava procurando? Tente pelo explorador de arquivos nativo!</span><button id="pkBrowse" class="btn btn-icon"></button></div>
       <div class="pk-foot"><span id="pkCount" class="pk-sub"></span><button id="pkAdd" class="btn primary" disabled>Adicionar</button></div>
+    </section>
+
+    <!-- guia de boas-vindas (primeiro acesso) -->
+    <section id="welcome" aria-hidden="true" inert>
+      <div class="wl-step" data-step="1">
+        <img class="wl-logo" id="wlLogo" alt="" draggable="false">
+        <h2>Bem-vindo ao Taiga</h2>
+        <p>Seus aplicativos, atalhos e sites favoritos organizados em pastas, a um clique ou um atalho de teclado de distância.</p>
+        <p class="wl-small">Vamos criar sua primeira pasta e adicionar um app. Leva menos de um minuto.</p>
+        <button class="btn primary" id="wlStart">Começar</button>
+      </div>
+      <div class="wl-step" data-step="2">
+        <div class="wl-top"><span class="wl-dots"><i class="on"></i><i class="on"></i><i></i></span></div>
+        <h2>Crie suas pastas</h2>
+        <p>Escolha as sugestões que combinam com você. Dá para criar, renomear e reordenar pastas depois.</p>
+        <div id="wlFolders" role="group" aria-label="Pastas sugeridas"></div>
+        <div class="wl-custom"><input id="wlCustom" placeholder="Ou crie uma com outro nome" maxlength="24" spellcheck="false" autocomplete="off"><button class="btn" id="wlCustomAdd">Adicionar</button></div>
+        <div class="wl-foot"><button class="link" id="wlSkip">Pular</button><button class="btn primary" id="wlFolderNext" disabled>Continuar</button></div>
+      </div>
+      <div class="wl-step" data-step="3">
+        <div class="wl-top"><span class="wl-dots"><i class="on"></i><i class="on"></i><i class="on"></i></span></div>
+        <h2>Adicione seu primeiro app</h2>
+        <p id="wlAddText">Escolha o que entra na pasta <b id="wlFolderName"></b>: apps da Store, programas, atalhos e executáveis.</p>
+        <button class="btn btn-icon wl-pick" id="wlPick"></button>
+        <p class="wl-small" id="wlAdded"></p>
+        <div class="wl-foot"><span></span><button class="btn primary" id="wlDone">Concluir</button></div>
+      </div>
     </section>
 
     <div id="toast" role="status"></div>

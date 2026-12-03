@@ -39,6 +39,8 @@ const nowLayout = () => (IS_SETTINGS_WINDOW ? { mode: 'float', edge: 'left', ali
 const isDockMode = () => nowLayout().mode === 'dock';
 const pickerEl = $('picker');
 const pickerOpen = () => pickerEl.classList.contains('open');
+const welcomeEl = $('welcome');
+const welcomeOpen = () => welcomeEl.classList.contains('open');
 const isCompact = () => isDockMode() && !state.badge && !pickerOpen();
 let clickThrough = false;
 function setClickThrough(v) {
@@ -241,17 +243,24 @@ function openFolderPopover(anchor, folder) {
   const showIcons = () => {
     const wrap = document.createElement('div');
     wrap.className = 'pop-icons';
-    for (const name of window.FOLDER_ICONS) {
-      const b = document.createElement('button');
-      b.className = name === (folder.icon || 'folder') ? 'sel' : '';
-      b.append(icon(name, 18));
-      b.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        await window.taiga.setFolderIcon(folder.id, name);
-        hidePopover();
-        refresh();
-      });
-      wrap.appendChild(b);
+    for (const [group, names] of window.FOLDER_ICON_GROUPS) {
+      const cap = document.createElement('div');
+      cap.className = 'pop-group';
+      cap.textContent = group;
+      wrap.appendChild(cap);
+      for (const name of names) {
+        const b = document.createElement('button');
+        b.className = name === (folder.icon || 'folder') ? 'sel' : '';
+        b.dataset.tip = name;
+        b.append(icon(name, 18));
+        b.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          await window.taiga.setFolderIcon(folder.id, name);
+          hidePopover();
+          refresh();
+        });
+        wrap.appendChild(b);
+      }
     }
     popEl.replaceChildren(popTitle('Ícone da pasta'), wrap);
     placeFloating(popEl, anchor, 8);
@@ -367,6 +376,7 @@ function applySettings(s) {
   document.body.dataset.align = N.align;
   document.body.dataset.material = s.material;
   settingsEl.dataset.mode = L.mode; // linhas só da janela solta seguem o layout ESCOLHIDO
+  settingsEl.dataset.vis = L.visibility;
   syncSeg('lmode', L.mode);
   syncSeg('ledge', L.edge);
   syncSeg('lalign', L.align);
@@ -375,6 +385,11 @@ function applySettings(s) {
   document.querySelector('#lalign [data-v="start"]').textContent = ends[0];
   document.querySelector('#lalign [data-v="end"]').textContent = ends[1];
   $('pin').dataset.tip = N.mode === 'dock' && N.visibility === 'ondemand' ? 'Manter expandido (não recolhe ao tirar o mouse)' : 'Manter por cima das outras janelas';
+  const bd = s.badge || { size: 52, opacity: 100 }; // badge do menu lateral sob demanda
+  document.documentElement.style.setProperty('--bsize', bd.size + 'px');
+  document.documentElement.style.setProperty('--badge-op', String(bd.opacity / 100));
+  $('badgeSize').value = bd.size; $('badgeSizeOut').textContent = bd.size + 'px'; $('badgeSizeReset').style.visibility = bd.size === 52 ? 'hidden' : 'visible';
+  $('badgeOpacity').value = bd.opacity; $('badgeOpacityOut').textContent = bd.opacity + '%'; $('badgeOpacityReset').style.visibility = bd.opacity === 100 ? 'hidden' : 'visible';
 
   const iconSrc = `assets/icons/${effectiveIcon(s)}.svg`; // badge e cabeçalho mostram o ícone do app (automático ou escolhido)
   if ($('headIcon').getAttribute('src') !== iconSrc) { $('headIcon').src = iconSrc; $('badgeImg').src = iconSrc; }
@@ -481,7 +496,7 @@ function applyRadius(s) {
   root.style.setProperty('--rk', String((r.general ?? 100) / 100));
   for (const d of RADII) if (d.v) { if (r[d.key] === undefined) root.style.removeProperty(d.v); else root.style.setProperty(d.v, r[d.key] + 'px'); }
   for (const d of RADII) {
-    const row = document.querySelector(`#radiusRows [data-k="${d.key}"]`);
+    const row = document.querySelector(`#radiusRows [data-k="${d.key}"], #badgeRows [data-k="${d.key}"]`);
     if (!row) continue;
     const val = r[d.key] ?? d.def();
     row.querySelector('input').value = val;
@@ -514,7 +529,7 @@ function buildRadiusRows() {
     });
     inp.addEventListener('change', () => { clearTimeout(t); save({ radius: { [d.key]: Number(inp.value) } }); });
     row.querySelector('.link').addEventListener('click', () => save({ radius: { [d.key]: null } }));
-    $('radiusRows').appendChild(row);
+    (d.key === 'badge' ? $('badgeRows') : $('radiusRows')).appendChild(row);
   }
 }
 
@@ -546,14 +561,14 @@ function contentWidth() {
 let barSize = null; // tamanho da barra na última medição
 let barAnim = 0;    // transição em andamento
 const barWindow = (L, w, h) => (L.edge === 'top' ? [h + GUTTER, Math.max(w, 320)] : [Math.max(h, 340), w + GUTTER]);
-const BADGE = 68; // área do badge = barra recolhida (ícone de 52 px + 8 px de preenchimento): só a altura cresce ao abrir
+const badgeArea = () => ((state.settings.badge && state.settings.badge.size) || 52) + 16; // área do badge = barra recolhida (ícone + 8 px de preenchimento de cada lado): só a altura cresce ao abrir
 const BAR_T = 'width .32s cubic-bezier(.3, 1, .4, 1), height .32s cubic-bezier(.3, 1, .4, 1), padding .3s ease, gap .3s ease, border-radius .3s ease, background-color .3s ease, box-shadow .3s ease';
 let pendingBadgeExpand = false; // o próximo ajuste da barra começa no badge (menu sob demanda abrindo)
 function fitCompactBar(L) {
   const fromBadge = pendingBadgeExpand;
   pendingBadgeExpand = false;
   // tamanho de partida: o badge, o tamanho atual (se uma transição está no meio) ou a última medição
-  const cur = fromBadge ? { w: BADGE, h: BADGE } : (barAnim ? { w: content.offsetWidth, h: content.offsetHeight } : barSize);
+  const cur = fromBadge ? { w: badgeArea(), h: badgeArea() } : (barAnim ? { w: content.offsetWidth, h: content.offsetHeight } : barSize);
   content.style.transition = '';
   content.style.width = '';
   content.style.height = '';
@@ -594,6 +609,7 @@ function fitCompactBar(L) {
 }
 
 let fitRaf = 0, fitHold = 0;
+let dragFolderId = null, badgeT = 0, badgeT2 = 0;
 const GUTTER = 290; // espaço ao lado/abaixo da barra compacta, para popovers e dicas
 function fitWindow() {
   if (IS_SETTINGS_WINDOW) return; // a janela de configurações tem tamanho fixo (definido pelo main)
@@ -610,7 +626,7 @@ function fitWindow() {
     const cols = Math.max(1, Math.floor((w - 44 + 4) / (tileW + 4)));
     const rows = Math.max(1, Math.ceil((state.apps.length + (state.recent ? 0 : 1)) / cols));
     const natural = 112 + rows * (rowH + 8); // barra + abas + linhas + respiro
-    const min = settingsOpen() ? 640 : pickerOpen() ? 560 : (L.mode === 'dock' ? 190 : 250);
+    const min = settingsOpen() ? 640 : (pickerOpen() || welcomeOpen()) ? 560 : (L.mode === 'dock' ? 190 : 250);
     const target = Math.max(natural, min);
     // a janela anima o tamanho nativamente e o conteúdo chega com atraso: ao ENCOLHER, o painel ficaria maior que a
     // janela por alguns quadros (corte/pisca). Então o painel já assume a altura final e a janela só o alcança.
@@ -737,12 +753,26 @@ function buildSettings() {
   });
   $('iconSize').addEventListener('change', (e) => save({ iconSize: Number(e.target.value) }));
   $('iconSizeReset').addEventListener('click', () => save({ iconSize: 58 }).then(fitWindow));
+  const badgeSave = (patch) => save({ badge: patch }).then(() => { if (state.badge) refresh(); });
+  $('badgeSize').addEventListener('input', (e) => { // prévia ao vivo (o menu lateral é outra janela: envia enquanto arrasta)
+    $('badgeSizeOut').textContent = e.target.value + 'px';
+    document.documentElement.style.setProperty('--bsize', e.target.value + 'px');
+    if (IS_SETTINGS_WINDOW) { clearTimeout(badgeT); badgeT = setTimeout(() => badgeSave({ size: Number(e.target.value) }), 60); }
+  });
+  $('badgeSize').addEventListener('change', (e) => { clearTimeout(badgeT); badgeSave({ size: Number(e.target.value) }); });
+  $('badgeSizeReset').addEventListener('click', () => badgeSave({ size: 52 }));
+  $('badgeOpacity').addEventListener('input', (e) => {
+    $('badgeOpacityOut').textContent = e.target.value + '%';
+    document.documentElement.style.setProperty('--badge-op', String(e.target.value / 100));
+    if (IS_SETTINGS_WINDOW) { clearTimeout(badgeT2); badgeT2 = setTimeout(() => badgeSave({ opacity: Number(e.target.value) }), 60); }
+  });
+  $('badgeOpacity').addEventListener('change', (e) => { clearTimeout(badgeT2); badgeSave({ opacity: Number(e.target.value) }); });
+  $('badgeOpacityReset').addEventListener('click', () => badgeSave({ opacity: 100 }));
   $('iconBg').addEventListener('change', (e) => save({ iconBg: e.target.checked }));
   $('labels').addEventListener('change', (e) => save({ showLabels: e.target.checked }).then(fitWindow));
   for (const [id, key] of [['lmode', 'mode'], ['ledge', 'edge'], ['lalign', 'align'], ['lvis', 'visibility']]) {
     document.querySelectorAll(`#${id} button`).forEach((b) => b.addEventListener('click', () => lay({ [key]: b.dataset.v })));
   }
-  $('detect').append(icon('download', 14), document.createTextNode('Detectar instalados'));
   $('openPicker').append(icon('store', 14), document.createTextNode('Escolher app…'));
   $('openPicker').addEventListener('click', openPicker);
   $('blur').addEventListener('change', (e) => save({ closeOnBlur: e.target.checked }));
@@ -830,8 +860,8 @@ async function shrinkToBadge() {
   void content.offsetWidth;
   content.style.transition = BAR_T;
   content.classList.add('from-badge');
-  content.style.width = BADGE + 'px';
-  content.style.height = BADGE + 'px';
+  content.style.width = badgeArea() + 'px';
+  content.style.height = badgeArea() + 'px';
   await sleep(350);
 }
 async function collapseNow() {
@@ -884,6 +914,42 @@ function tabButton(folder) {
   });
   b.addEventListener('dblclick', () => { if (!b._f.special) startRename(b._f.id); });
   b.addEventListener('contextmenu', (e) => { e.preventDefault(); openFolderPopover(b, b._f); });
+
+  // arrastar a aba reordena as pastas (Recentes fica fixa em primeiro)
+  b.draggable = !folder.special;
+  b.addEventListener('dragstart', (e) => {
+    if (b._f.special) { e.preventDefault(); return; }
+    dragFolderId = b._f.id;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', 'taiga-folder');
+    requestAnimationFrame(() => b.classList.add('dragging'));
+  });
+  b.addEventListener('dragend', () => { dragFolderId = null; tabsEl.querySelectorAll('.tab').forEach((t) => t.classList.remove('dragging', 'drop-before', 'drop-after')); });
+  const dropSide = (e) => {
+    const r = b.getBoundingClientRect();
+    const vertical = document.body.classList.contains('compact') && nowLayout().edge !== 'top';
+    return (vertical ? e.clientY < r.top + r.height / 2 : e.clientX < r.left + r.width / 2) ? 'before' : 'after';
+  };
+  b.addEventListener('dragover', (e) => {
+    if (!dragFolderId || b._f.special || b._f.id === dragFolderId) return;
+    e.preventDefault();
+    const side = dropSide(e);
+    b.classList.toggle('drop-before', side === 'before');
+    b.classList.toggle('drop-after', side === 'after');
+  });
+  b.addEventListener('dragleave', () => b.classList.remove('drop-before', 'drop-after'));
+  b.addEventListener('drop', async (e) => {
+    if (!dragFolderId || b._f.special || b._f.id === dragFolderId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const side = dropSide(e), id = dragFolderId;
+    dragFolderId = null;
+    b.classList.remove('drop-before', 'drop-after');
+    const from = state.folders.findIndex((f) => f.id === id);
+    let to = state.folders.findIndex((f) => f.id === b._f.id) + (side === 'after' ? 1 : 0);
+    if (from < to) to--; // tirar o item de lugar desloca os seguintes
+    if (await window.taiga.reorderFolder(id, to)) refresh();
+  });
 
   // soltar um app sobre a aba move o app para essa pasta
   b.addEventListener('dragover', (e) => { if (dragAppId && !b._f.special && b._f.id !== state.active) { e.preventDefault(); b.classList.add('over'); } });
@@ -1131,7 +1197,7 @@ function tile(app, index) {
 }
 
 // ---------- seletor de apps instalados (Microsoft Store, PWA e programas do Windows) ----------
-const KIND_LABEL = { store: 'Store', pwa: 'PWA', desktop: 'Windows' };
+const KIND_LABEL = { store: 'Store', pwa: 'PWA', desktop: 'Windows', shortcut: 'Atalho', exe: 'Executável' };
 const pk = { list: [], selected: new Map(), filter: 'all', q: '', io: null };
 
 function openPicker() {
@@ -1147,7 +1213,7 @@ function openPicker() {
   fitWindow();
   const msg = document.createElement('div');
   msg.className = 'pk-msg';
-  msg.append(icon('loader', 22), document.createTextNode('Carregando apps instalados…'));
+  msg.append(icon('loader', 22), document.createTextNode('Procurando apps, atalhos e executáveis…'));
   msg.querySelector('svg').classList.add('spin');
   $('pkList').replaceChildren(msg);
   updatePickerFooter();
@@ -1207,7 +1273,8 @@ function pickerRow(x) {
 
 function renderPicker() {
   const q = pk.q.trim().toLowerCase();
-  const rows = pk.list.filter((x) => (pk.filter === 'all' || x.kind === pk.filter) && (!q || x.name.toLowerCase().includes(q)));
+  // "Todos" esconde os .exe soltos (são muitos e a maioria é auxiliar); eles aparecem em "Executáveis" ou ao buscar pelo nome
+  const rows = pk.list.filter((x) => (pk.filter === 'all' ? (q || x.kind !== 'exe') : x.kind === pk.filter) && (!q || x.name.toLowerCase().includes(q)));
   syncSeg('pkFilter', pk.filter);
   if (!rows.length) {
     const msg = document.createElement('div');
@@ -1240,6 +1307,14 @@ function renderPicker() {
 $('pkSearch').addEventListener('input', (e) => { pk.q = e.target.value; renderPicker(); });
 document.querySelectorAll('#pkFilter button').forEach((b) => b.addEventListener('click', () => { pk.filter = b.dataset.v; renderPicker(); }));
 $('pkClose').addEventListener('click', closePicker);
+$('pkBrowse').append(icon('folder-open', 14), document.createTextNode('Procurar…'));
+$('pkBrowse').addEventListener('click', async () => { // plano B: explorador de arquivos nativo
+  const n = await window.taiga.pick();
+  if (!n) return;
+  closePicker();
+  toast(`${n} adicionado(s)`);
+  refresh({ animate: true });
+});
 $('pkAdd').addEventListener('click', async () => {
   const items = [...pk.selected.values()].map(({ id, name }) => ({ id, name }));
   if (!items.length) return;
@@ -1249,10 +1324,79 @@ $('pkAdd').addEventListener('click', async () => {
   refresh({ animate: true });
 });
 
-async function pickFile() {
-  const n = await window.taiga.pick();
-  if (n) { toast(`${n} adicionado(s)`); refresh({ animate: true }); }
+// ---------- guia de boas-vindas (primeiro acesso): cria as primeiras pastas e adiciona um app ----------
+const SUGGESTED = [['Browsers', 'globe'], ['Chat', 'messages-square'], ['Mail', 'mail'], ['IAs', 'sparkles'], ['IDEs', 'code-xml'], ['Database', 'database'], ['CyberSec', 'shield-exclamation-point']];
+const wl = { sel: new Map(), cards: new Map(), done: false, folderName: '' };
+function wlStep(n) {
+  welcomeEl.querySelectorAll('.wl-step').forEach((el) => el.classList.toggle('on', Number(el.dataset.step) === n));
 }
+function wlCard(name, icn) {
+  const b = document.createElement('button');
+  b.className = 'wl-folder';
+  b.setAttribute('aria-pressed', 'false');
+  const tick = document.createElement('span');
+  tick.className = 'tick';
+  tick.append(icon('check', 10, 3.5));
+  const lab = document.createElement('span');
+  lab.textContent = name;
+  b.append(icon(icn, 24, 1.8), lab, tick);
+  b.addEventListener('click', () => {
+    if (wl.sel.has(name)) wl.sel.delete(name); else wl.sel.set(name, icn);
+    b.classList.toggle('sel', wl.sel.has(name));
+    b.setAttribute('aria-pressed', String(wl.sel.has(name)));
+    $('wlFolderNext').disabled = wl.sel.size === 0;
+  });
+  wl.cards.set(name, b);
+  return b;
+}
+function openWelcome() {
+  $('wlLogo').src = $('headIcon').getAttribute('src');
+  if (!$('wlFolders').children.length) $('wlFolders').append(...SUGGESTED.map(([n, i]) => wlCard(n, i)));
+  welcomeEl.classList.add('open');
+  welcomeEl.setAttribute('aria-hidden', 'false');
+  welcomeEl.inert = false;
+  document.body.classList.add('welcoming');
+  wlStep(1);
+  fitWindow();
+}
+function closeWelcome() {
+  wl.done = true;
+  welcomeEl.classList.remove('open');
+  welcomeEl.setAttribute('aria-hidden', 'true');
+  welcomeEl.inert = true;
+  document.body.classList.remove('welcoming');
+  fitWindow();
+  refresh({ animate: true });
+}
+function updateWelcomeAdded() {
+  const n = state.apps.length;
+  $('wlAdded').textContent = n ? `${n} app(s) na pasta "${wl.folderName}". Dá para adicionar mais a qualquer momento pelo botão + da pasta.` : '';
+  $('wlDone').textContent = n ? 'Concluir' : 'Pular';
+}
+$('wlStart').addEventListener('click', () => { wlStep(2); setTimeout(() => $('wlCustom').focus({ preventScroll: true }), 80); });
+$('wlCustomAdd').addEventListener('click', () => {
+  const name = $('wlCustom').value.trim().slice(0, 24);
+  if (!name) return;
+  $('wlCustom').value = '';
+  let card = wl.cards.get(name);
+  if (!card) { card = wlCard(name, 'folder'); $('wlFolders').appendChild(card); }
+  if (!wl.sel.has(name)) card.click();
+});
+$('wlCustom').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('wlCustomAdd').click(); } });
+$('wlSkip').addEventListener('click', async () => { await window.taiga.onboardingSkip(); closeWelcome(); });
+$('wlFolderNext').addEventListener('click', async () => {
+  const list = [...wl.sel].map(([name, icn]) => ({ name, icon: icn }));
+  if (!list.length) return;
+  wl.folderName = list[0].name;
+  await window.taiga.onboardingFolders(list); // as pastas passam a existir já aqui; a primeira fica aberta
+  await refresh();
+  $('wlFolderName').textContent = wl.folderName;
+  updateWelcomeAdded();
+  wlStep(3);
+});
+$('wlPick').append(icon('store', 16), document.createTextNode('Escolher apps…'));
+$('wlPick').addEventListener('click', () => openPicker());
+$('wlDone').addEventListener('click', closeWelcome);
 
 function addTile(index) {
   const b = document.createElement('div');
@@ -1264,12 +1408,7 @@ function addTile(index) {
   b.style.setProperty('--i', index);
   b.innerHTML = '<div class="ico"></div><span class="name">Adicionar</span>';
   b.querySelector('.ico').appendChild(icon('plus', 24, 1.6)); // o tamanho real vem do CSS (acompanha o slider de ícones)
-  // duas formas de adicionar: um app instalado (Store, PWA, Windows) ou um arquivo/atalho
-  b.addEventListener('click', () => openPopover(b, [
-    popTitle('Adicionar'),
-    popItem({ iconName: 'store', label: 'App instalado…', run: () => { hidePopover(); openPicker(); } }),
-    popItem({ iconName: 'file-plus', label: 'Arquivo ou atalho…', run: () => { hidePopover(); pickFile(); } }),
-  ]));
+  b.addEventListener('click', () => { hidePopover(); openPicker(); }); // um único seletor: apps instalados, atalhos e executáveis
   return b;
 }
 
@@ -1305,6 +1444,8 @@ async function refresh({ animate = false } = {}) {
     $('gear').setAttribute('aria-pressed', String(!!s.settingsWindowOpen));
   }
   buildMonitors();
+  if (!IS_SETTINGS_WINDOW && s.onboarding && !welcomeOpen() && !wl.done) openWelcome();
+  if (welcomeOpen()) updateWelcomeAdded();
   $('version').textContent = 'v' + s.version;
   render(animate);
   return state;
@@ -1314,13 +1455,6 @@ async function launch(id) {
   const err = await window.taiga.launch(id);
   if (err) toast(err);
 }
-
-// detectar instalados (vão para a pasta ativa)
-$('detect').addEventListener('click', async () => {
-  const n = await window.taiga.detect();
-  toast(n ? `${n} aplicativo(s) encontrado(s)` : 'Nada novo encontrado no Menu Iniciar');
-  if (n) refresh({ animate: true });
-});
 
 // arrastar arquivos de fora
 let depth = 0;
@@ -1384,8 +1518,8 @@ window.taiga.on('dock-state', async (open) => {
     pendingBadgeExpand = true;
     content.classList.add('from-badge');
     content.style.transition = '';
-    content.style.width = BADGE + 'px';
-    content.style.height = BADGE + 'px';
+    content.style.width = badgeArea() + 'px';
+    content.style.height = badgeArea() + 'px';
   }
   await refresh({ animate: open });
 });
