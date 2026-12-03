@@ -471,8 +471,8 @@ body.compact .tile .more { top: -6px; right: -6px; width: 19px; height: 19px; }
 body.compact .tile .more svg { width: 12px; height: 12px; }
 
 /* ---------- fundo em janela transparente (menu lateral / vidro): sem desfoque do sistema, então o visual é em CSS ---------- */
-body.clear[data-material="acrylic"] #panel { background: rgb(var(--bg-rgb) / max(var(--alpha, var(--alpha-base)), .74)); }
-body.clear[data-material="mica"] #panel { background: rgb(var(--bg-rgb) / max(var(--alpha, var(--alpha-base)), .9)); }
+body.clear:not(.compact)[data-material="acrylic"] #panel { background: rgb(var(--bg-rgb) / max(var(--alpha, var(--alpha-base)), .74)); }
+body.clear:not(.compact)[data-material="mica"] #panel { background: rgb(var(--bg-rgb) / max(var(--alpha, var(--alpha-base)), .9)); }
 body.compact[data-material="acrylic"] #content { background: rgb(var(--bg-rgb) / max(var(--alpha, var(--alpha-base)), .78)); }
 body.compact[data-material="mica"] #content { background: rgb(var(--bg-rgb) / max(var(--alpha, var(--alpha-base)), .92)); }
 body.compact[data-material="none"] #content { background: rgb(var(--bg-rgb)); }
@@ -524,3 +524,7 @@ html[data-tone="light"] .brand .mark.logo-on-light { display: block; }
 .icon-card img { width: 46px; height: 46px; display: block; filter: drop-shadow(0 3px 6px rgba(0,0,0,.3)); pointer-events: none; }
 .icon-card .nm { font-size: calc(11.5px * var(--fs, 1)); font-weight: 600; line-height: 1.2; }
 .icon-card .sub { font-size: calc(10px * var(--fs, 1)); color: var(--muted); margin-top: -3px; }
+
+/* menu lateral compacto: a janela é maior que a barra (sobra espaço para popovers), então SÓ a barra tem fundo.
+   Sem isto, Acrílico/Mica/Sólido pintavam a janela inteira como um retângulo ao lado da barra. */
+html body.compact #panel, html body.compact[data-material] #panel { background: none !important; box-shadow: none !important; }
