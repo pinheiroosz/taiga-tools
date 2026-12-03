@@ -9,7 +9,7 @@ const settingsEl = $('settings');
 const popEl = $('popover');
 const tipEl = $('tooltip');
 
-let state = { active: null, folders: [], apps: [], settings: { iconSize: 58, showLabels: true, theme: 'glass', material: 'acrylic', opacity: null, animations: true, rememberPosition: true, pinned: false, closeOnBlur: false, launchAtLogin: false, layout: { mode: 'float', edge: 'left', align: 'center', visibility: 'fixed', display: null } }, badge: false, displays: [], recent: false };
+let state = { active: null, folders: [], apps: [], settings: { iconSize: 58, showLabels: true, theme: 'glass', material: 'acrylic', opacity: null, animations: true, rememberPosition: true, pinned: false, closeOnBlur: false, launchAtLogin: false, layout: { mode: 'float', edge: 'left', align: 'center', visibility: 'fixed', display: null } }, badge: false, displays: [], recent: false, layoutNow: null, settingsSession: false, uiSection: 'theme' };
 let dragIndex = -1;
 let dragAppId = null;
 let popFolderId = null;
@@ -21,8 +21,12 @@ const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 // ---------- menu lateral compacto ----------
 // No menu lateral a interface vira uma barra só de ícones (como a barra de tarefas). Com as configurações
 // abertas ela volta ao formato completo (precisa de espaço), e o badge (recolhido) tem layout próprio.
-const isDockMode = () => state.settings.layout.mode === 'dock';
-const isCompact = () => isDockMode() && !state.badge && !settingsEl.classList.contains('open');
+// layout em uso AGORA: enquanto as configurações estão abertas o main devolve "solta" (o escolhido só volta ao fechar)
+const nowLayout = () => state.layoutNow || state.settings.layout;
+const isDockMode = () => nowLayout().mode === 'dock';
+const pickerEl = $('picker');
+const pickerOpen = () => pickerEl.classList.contains('open');
+const isCompact = () => isDockMode() && !state.badge && !pickerOpen();
 let clickThrough = false;
 function setClickThrough(v) {
   if (v === clickThrough) return;
@@ -61,7 +65,7 @@ function placeFloating(el, anchor, gap = 8) {
   const pr = panel.getBoundingClientRect();
   const a = anchor.getBoundingClientRect();
   const w = el.offsetWidth, h = el.offsetHeight;
-  const edge = state.settings.layout.edge;
+  const edge = nowLayout().edge;
   if (document.body.classList.contains('compact') && edge !== 'top') {
     // barra vertical: popover/dica aparecem AO LADO do ícone, no lado de dentro da tela
     const right = edge === 'left';
@@ -292,11 +296,13 @@ function applySettings(s) {
   document.body.classList.toggle('no-anim', !s.animations);
 
   const L = s.layout || { mode: 'float', edge: 'left', align: 'center', visibility: 'fixed', display: null };
-  document.body.dataset.mode = L.mode;
-  document.body.dataset.edge = L.edge;
-  document.body.dataset.vis = L.visibility;
-  document.body.dataset.align = L.align;
-  settingsEl.dataset.mode = L.mode;
+  const N = nowLayout();
+  document.body.dataset.mode = N.mode;
+  document.body.dataset.edge = N.edge;
+  document.body.dataset.vis = N.visibility;
+  document.body.dataset.align = N.align;
+  document.body.dataset.material = s.material;
+  settingsEl.dataset.mode = L.mode; // linhas só da janela solta seguem o layout ESCOLHIDO
   syncSeg('lmode', L.mode);
   syncSeg('ledge', L.edge);
   syncSeg('lalign', L.align);
@@ -304,7 +310,7 @@ function applySettings(s) {
   const ends = L.edge === 'top' ? ['Esquerda', 'Direita'] : ['Topo', 'Base']; // o alinhamento muda de significado conforme a borda
   document.querySelector('#lalign [data-v="start"]').textContent = ends[0];
   document.querySelector('#lalign [data-v="end"]').textContent = ends[1];
-  $('pin').dataset.tip = L.mode === 'dock' && L.visibility === 'ondemand' ? 'Manter expandido (não recolhe ao tirar o mouse)' : 'Manter por cima das outras janelas';
+  $('pin').dataset.tip = N.mode === 'dock' && N.visibility === 'ondemand' ? 'Manter expandido (não recolhe ao tirar o mouse)' : 'Manter por cima das outras janelas';
 
   applyLayout(s.iconSize, s.showLabels);
   $('iconSize').value = s.iconSize;
@@ -332,6 +338,10 @@ function applySettings(s) {
     b.setAttribute('aria-checked', String(sel));
   });
   syncOpacity();
+  // janela transparente (vidro / menu lateral): o Windows não desfoca o fundo, então Acrílico e Mica viram um visual translúcido
+  $('matNote').textContent = state.windowClear && (s.material === 'acrylic' || s.material === 'mica')
+    ? 'Em janela transparente (menu lateral ou Liquid Glass) o Windows não consegue desfocar o que está atrás: Acrílico e Mica usam um visual translúcido, sem desfoque.'
+    : '';
 }
 
 const lay = (patch) => save({ layout: patch }).then(() => refresh({ animate: true }));
@@ -380,7 +390,7 @@ function applyLayout(size, labels) {
 // do número de linhas de apps. As colunas são calculadas com a mesma regra do CSS (auto-fill).
 const CONTENT_W = { float: 560, side: 392, top: 800 };
 function contentWidth() {
-  const L = state.settings.layout;
+  const L = nowLayout();
   if (L.mode !== 'dock') return CONTENT_W.float;
   return L.edge === 'top' ? CONTENT_W.top : CONTENT_W.side;
 }
@@ -390,7 +400,7 @@ function fitWindow() {
   cancelAnimationFrame(fitRaf);
   fitRaf = requestAnimationFrame(() => {
     if (state.badge) return; // recolhido: o main mantém o tamanho do badge
-    const L = state.settings.layout;
+    const L = nowLayout();
     if (document.body.classList.contains('compact')) {
       // mede a barra sem o limite de tamanho (o main reduz se não couber na tela); offset* ignora transformações
       content.style.maxWidth = 'none';
@@ -409,7 +419,7 @@ function fitWindow() {
     const cols = Math.max(1, Math.floor((w - 44 + 4) / (tileW + 4)));
     const rows = Math.max(1, Math.ceil((state.apps.length + (state.recent ? 0 : 1)) / cols));
     const natural = 112 + rows * (rowH + 8); // barra + abas + linhas + respiro
-    const min = settingsOpen() ? 560 : (L.mode === 'dock' ? 190 : 250);
+    const min = (settingsOpen() || pickerOpen()) ? 560 : (L.mode === 'dock' ? 190 : 250);
     window.arsenal.resize(Math.max(natural, min), w);
   });
 }
@@ -478,24 +488,52 @@ function buildSettings() {
     document.querySelectorAll(`#${id} button`).forEach((b) => b.addEventListener('click', () => lay({ [key]: b.dataset.v })));
   }
   $('detect').append(icon('download', 14), document.createTextNode('Detectar instalados'));
+  $('openPicker').append(icon('store', 14), document.createTextNode('Escolher app…'));
+  $('openPicker').addEventListener('click', openPicker);
   $('blur').addEventListener('change', (e) => save({ closeOnBlur: e.target.checked }));
   $('animations').addEventListener('change', (e) => save({ animations: e.target.checked }));
   $('remember').addEventListener('change', (e) => save({ rememberPosition: e.target.checked }));
   $('login').addEventListener('change', (e) => save({ launchAtLogin: e.target.checked }));
   $('badge').append(icon('layout-grid', 24, 1.8));
+  document.querySelectorAll('#snav button').forEach((b) => b.addEventListener('click', () => selectSection(b.dataset.s)));
+  selectSection(state.uiSection || 'theme', false);
   $('center').addEventListener('click', () => { window.arsenal.center(); toast('Janela centralizada'); });
 }
 
-function setSettingsOpen(open) {
+// ---- seções das configurações ----
+let curSection = 'theme';
+function selectSection(id, notify = true) {
+  if (!document.querySelector(`.spane[data-s="${id}"]`)) id = 'theme';
+  curSection = id;
+  document.querySelectorAll('#snav button').forEach((b) => {
+    const sel = b.dataset.s === id;
+    b.classList.toggle('sel', sel);
+    b.setAttribute('aria-selected', String(sel));
+  });
+  document.querySelectorAll('.spane').forEach((p) => p.classList.toggle('active', p.dataset.s === id));
+  $('sbody').scrollTop = 0;
+  if (id === 'bg') syncOpacity();
+  if (notify) window.arsenal.setSection(id);
+}
+
+// parte visual: abre/fecha o painel (não mexe na janela)
+function paintSettings(open) {
   hidePopover();
   hideTip();
   settingsEl.classList.toggle('open', open);
   settingsEl.setAttribute('aria-hidden', String(!open));
   settingsEl.inert = !open;
   $('gear').setAttribute('aria-pressed', String(open));
-  syncCompact();
   if (open) syncOpacity();
-  fitWindow();
+}
+
+// Abrir as configurações põe a janela no modo "solta" (precisa de espaço); ao fechar ela volta ao layout escolhido.
+// Quem decide é o main (sessão de configurações); aqui só pedimos e redesenhamos com o layout em uso.
+async function setSettingsOpen(open) {
+  if (open && pickerOpen()) closePicker();
+  paintSettings(open);
+  await window.arsenal.settingsSession(open, curSection);
+  await refresh();
 }
 const settingsOpen = () => settingsEl.classList.contains('open');
 
@@ -508,7 +546,7 @@ $('pin').addEventListener('click', () => save({ pinned: !state.settings.pinned }
 
 // ---------- menu lateral sob demanda: badge <-> menu ----------
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const onDemandOpen = () => state.settings.layout.mode === 'dock' && state.settings.layout.visibility === 'ondemand' && !state.badge;
+const onDemandOpen = () => nowLayout().mode === 'dock' && nowLayout().visibility === 'ondemand' && !state.badge;
 let badgeTimer;
 let collapseTimer;
 $('badge').addEventListener('mouseenter', () => { clearTimeout(badgeTimer); badgeTimer = setTimeout(() => window.arsenal.expand(false), 140); });
@@ -516,7 +554,7 @@ $('badge').addEventListener('mouseleave', () => clearTimeout(badgeTimer));
 $('badge').addEventListener('click', () => { clearTimeout(badgeTimer); window.arsenal.expand(true); });
 
 // não recolhe enquanto o usuário está no meio de algo
-const collapseBlocked = () => state.settings.pinned || settingsOpen() || popEl.classList.contains('show') || dragIndex >= 0 || !!document.querySelector('.name-edit, .tab input');
+const collapseBlocked = () => state.settings.pinned || settingsOpen() || pickerOpen() || popEl.classList.contains('show') || dragIndex >= 0 || !!document.querySelector('.name-edit, .tab input');
 async function collapseNow() {
   clearTimeout(collapseTimer);
   if (animOn()) { content.classList.add('leaving'); await sleep(150); }
@@ -756,14 +794,25 @@ function tile(app, index) {
   b.addEventListener('keydown', (e) => {
     if (e.target !== b) return;
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); launch(app.id); }
+    if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); openAppPopover(b, app); }
   });
 
-  // passar o mouse (ou botão direito) mostra as ações, como o menu de contexto do iOS
-  b.addEventListener('mouseenter', () => {
+  // As ações NÃO abrem ao passar o mouse no ícone inteiro: aparece um botão ⋯ no canto do ícone e só ao passar o mouse
+  // nele (ou clicar) o popover abre. Botão direito e a tecla Menu também abrem.
+  const more = document.createElement('button');
+  more.className = 'more';
+  more.tabIndex = -1;
+  more.setAttribute('aria-label', `Opções de ${app.name}`);
+  more.append(icon('ellipsis', 14, 2.4));
+  ico.appendChild(more);
+  more.addEventListener('mouseenter', () => {
     clearTimeout(popTimer);
     if (dragIndex >= 0 || b.classList.contains('renaming') || settingsOpen()) return;
-    popTimer = setTimeout(() => openAppPopover(b, app), popAnchor ? 110 : 480);
+    popTimer = setTimeout(() => openAppPopover(b, app), popAnchor === b ? 0 : 140);
   });
+  more.addEventListener('mouseleave', scheduleHidePopover);
+  more.addEventListener('click', (e) => { e.stopPropagation(); clearTimeout(popTimer); openAppPopover(b, app); });
+  b.addEventListener('mouseenter', () => clearTimeout(popTimer));
   b.addEventListener('mouseleave', scheduleHidePopover);
   b.addEventListener('contextmenu', (e) => { e.preventDefault(); openAppPopover(b, app); });
 
@@ -791,6 +840,130 @@ function tile(app, index) {
   return b;
 }
 
+// ---------- seletor de apps instalados (Microsoft Store, PWA e programas do Windows) ----------
+const KIND_LABEL = { store: 'Store', pwa: 'PWA', desktop: 'Windows' };
+const pk = { list: [], selected: new Map(), filter: 'all', q: '', io: null };
+
+function openPicker() {
+  if (settingsOpen()) setSettingsOpen(false);
+  hidePopover();
+  pk.selected.clear();
+  pk.q = '';
+  $('pkSearch').value = '';
+  pickerEl.classList.add('open');
+  pickerEl.setAttribute('aria-hidden', 'false');
+  pickerEl.inert = false;
+  syncCompact();
+  fitWindow();
+  const msg = document.createElement('div');
+  msg.className = 'pk-msg';
+  msg.append(icon('loader', 22), document.createTextNode('Carregando apps instalados…'));
+  msg.querySelector('svg').classList.add('spin');
+  $('pkList').replaceChildren(msg);
+  updatePickerFooter();
+  window.arsenal.listInstalled(false).then((r) => {
+    pk.list = r.list;
+    $('pkWhere').textContent = `Os escolhidos entram na pasta "${r.folder}"`;
+    renderPicker();
+  });
+  setTimeout(() => $('pkSearch').focus({ preventScroll: true }), 120);
+}
+
+function closePicker() {
+  pickerEl.classList.remove('open');
+  pickerEl.setAttribute('aria-hidden', 'true');
+  pickerEl.inert = true;
+  syncCompact();
+  fitWindow();
+}
+
+function updatePickerFooter() {
+  const n = pk.selected.size;
+  $('pkCount').textContent = n ? `${n} selecionado(s)` : 'Clique nos apps para selecionar';
+  $('pkAdd').disabled = n === 0;
+  $('pkAdd').textContent = n ? `Adicionar (${n})` : 'Adicionar';
+}
+
+function pickerRow(x) {
+  const row = document.createElement('div');
+  row.className = 'pk-row' + (x.added ? ' added' : '') + (pk.selected.has(x.id) ? ' sel' : '');
+  row.tabIndex = 0;
+  row.setAttribute('role', 'option');
+  const ico = document.createElement('div');
+  ico.className = 'pk-ico';
+  ico.dataset.id = x.id;
+  ico.style.background = `linear-gradient(145deg, hsl(${hue(x.name)} 50% 46%), hsl(${(hue(x.name) + 40) % 360} 50% 32%))`;
+  ico.textContent = x.name.trim().slice(0, 1).toUpperCase(); // vira o ícone real assim que carregar
+  const name = document.createElement('span');
+  name.className = 'pk-name';
+  name.textContent = x.name;
+  const badge = document.createElement('span');
+  badge.className = 'pk-badge ' + x.kind;
+  badge.textContent = x.added ? 'Já adicionado' : KIND_LABEL[x.kind];
+  const check = document.createElement('span');
+  check.className = 'pk-check';
+  check.append(icon('check', 12, 3));
+  row.append(ico, name, badge, check);
+  const toggle = () => {
+    if (x.added) return;
+    if (pk.selected.has(x.id)) pk.selected.delete(x.id); else pk.selected.set(x.id, x);
+    row.classList.toggle('sel', pk.selected.has(x.id));
+    updatePickerFooter();
+  };
+  row.addEventListener('click', toggle);
+  row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  return row;
+}
+
+function renderPicker() {
+  const q = pk.q.trim().toLowerCase();
+  const rows = pk.list.filter((x) => (pk.filter === 'all' || x.kind === pk.filter) && (!q || x.name.toLowerCase().includes(q)));
+  syncSeg('pkFilter', pk.filter);
+  if (!rows.length) {
+    const msg = document.createElement('div');
+    msg.className = 'pk-msg';
+    msg.append(icon('package-search', 30, 1.5), document.createTextNode(pk.list.length ? 'Nenhum app encontrado com esse filtro.' : 'Não consegui listar os apps instalados.'));
+    $('pkList').replaceChildren(msg);
+    return;
+  }
+  $('pkList').replaceChildren(...rows.map(pickerRow));
+  // os ícones são carregados só quando a linha aparece na tela (a lista tem dezenas de apps)
+  pk.io?.disconnect();
+  pk.io = new IntersectionObserver((entries) => {
+    for (const en of entries) {
+      if (!en.isIntersecting) continue;
+      const el = en.target;
+      pk.io.unobserve(el);
+      window.arsenal.installedIcon(el.dataset.id).then((url) => {
+        if (!url) return;
+        const img = document.createElement('img');
+        img.className = 'pk-ico';
+        img.alt = '';
+        img.src = url;
+        el.replaceWith(img);
+      });
+    }
+  }, { root: $('pkList'), rootMargin: '120px' });
+  $('pkList').querySelectorAll('.pk-ico').forEach((el) => pk.io.observe(el));
+}
+
+$('pkSearch').addEventListener('input', (e) => { pk.q = e.target.value; renderPicker(); });
+document.querySelectorAll('#pkFilter button').forEach((b) => b.addEventListener('click', () => { pk.filter = b.dataset.v; renderPicker(); }));
+$('pkClose').addEventListener('click', closePicker);
+$('pkAdd').addEventListener('click', async () => {
+  const items = [...pk.selected.values()].map(({ id, name }) => ({ id, name }));
+  if (!items.length) return;
+  const r = await window.arsenal.addInstalled(items);
+  closePicker();
+  toast(r.added ? `${r.added} app(s) adicionado(s) em "${r.folder}"` : 'Esses apps já estavam adicionados');
+  refresh({ animate: true });
+});
+
+async function pickFile() {
+  const n = await window.arsenal.pick();
+  if (n) { toast(`${n} adicionado(s)`); refresh({ animate: true }); }
+}
+
 function addTile(index) {
   const b = document.createElement('div');
   b.className = 'tile add';
@@ -801,19 +974,13 @@ function addTile(index) {
   b.style.setProperty('--i', index);
   b.innerHTML = '<div class="ico"></div><span class="name">Adicionar</span>';
   b.querySelector('.ico').appendChild(icon('plus', 24, 1.6)); // o tamanho real vem do CSS (acompanha o slider de ícones)
-  b.dataset.tip = 'Adicionar um aplicativo (.exe, .lnk, .bat…)';
-  b.addEventListener('click', async () => {
-    const n = await window.arsenal.pick();
-    if (n) { toast(`${n} adicionado(s)`); refresh({ animate: true }); }
-  });
+  // duas formas de adicionar: um app instalado (Store, PWA, Windows) ou um arquivo/atalho
+  b.addEventListener('click', () => openPopover(b, [
+    popTitle('Adicionar'),
+    popItem({ iconName: 'store', label: 'App instalado…', run: () => { hidePopover(); openPicker(); } }),
+    popItem({ iconName: 'file-plus', label: 'Arquivo ou atalho…', run: () => { hidePopover(); pickFile(); } }),
+  ]));
   return b;
-}
-
-function emptyRecent() {
-  const d = document.createElement('div');
-  d.className = 'empty';
-  d.append(icon('rotate-ccw-clock', 34, 1.5), document.createTextNode('Nada por aqui ainda. Os apps que você abrir aparecem nesta pasta.'));
-  return d;
 }
 
 function render(animate = false) {
@@ -886,6 +1053,7 @@ window.addEventListener('keydown', async (e) => {
   }
   if (e.key === 'Escape') {
     if (popEl.classList.contains('show')) return hidePopover();
+    if (pickerOpen()) return closePicker();
     return settingsOpen() ? setSettingsOpen(false) : closeWindow();
   }
   if (e.ctrlKey && e.key === ',') { e.preventDefault(); return setSettingsOpen(!settingsOpen()); }
@@ -915,5 +1083,12 @@ window.arsenal.on('dock-state', async (open) => {
 window.arsenal.on('will-hide', () => { hidePopover(); hideTip(); if (animOn()) content.classList.add('leaving'); });
 
 hydrateIcons(); // ícones do Lucide que estão no HTML
-buildSettings();
-refresh({ animate: true });
+(async () => {
+  // se esta janela nasceu de uma troca (ex.: Liquid Glass / Vidro), as configurações abertas continuam abertas
+  const first = await window.arsenal.state();
+  state = first;
+  buildSettings();
+  if (first.settingsSession) { selectSection(first.uiSection, false); paintSettings(true); }
+  await refresh({ animate: true });
+  window.arsenal.ready(); // o main mostra a janela nova só agora, já desenhada
+})();

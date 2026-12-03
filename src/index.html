@@ -37,92 +37,140 @@
     <button id="badge" aria-label="Abrir o Arsenal"></button>
 
     <section id="settings" aria-hidden="true" inert>
-      <h2>Tema</h2>
-      <p class="note">O tema escolhido é salvo automaticamente e vira o padrão: o Arsenal sempre abre com ele.</p>
-      <div id="themes" role="radiogroup" aria-label="Tema"></div>
+      <nav id="snav" role="tablist" aria-label="Seções das configurações">
+        <button role="tab" data-s="theme"><i data-icon="palette" data-size="14"></i><span>Tema</span></button>
+        <button role="tab" data-s="font"><i data-icon="type" data-size="14"></i><span>Fonte</span></button>
+        <button role="tab" data-s="layout"><i data-icon="layout-dashboard" data-size="14"></i><span>Layout</span></button>
+        <button role="tab" data-s="icons"><i data-icon="shapes" data-size="14"></i><span>Ícones</span></button>
+        <button role="tab" data-s="bg"><i data-icon="layers" data-size="14"></i><span>Fundo da Janela</span></button>
+        <button role="tab" data-s="apps"><i data-icon="app-window" data-size="14"></i><span>Aplicativos</span></button>
+        <button role="tab" data-s="keys"><i data-icon="keyboard" data-size="14"></i><span>Atalhos e Dicas</span></button>
+      </nav>
 
-      <h2>Fonte</h2>
-      <div id="fonts" role="radiogroup" aria-label="Fonte"></div>
-
-      <h2>Layout da janela</h2>
-      <div class="row stack"><label>Modo</label>
-        <div class="seg" id="lmode" role="radiogroup" aria-label="Modo da janela">
-          <button data-v="float" role="radio">Janela solta</button>
-          <button data-v="dock" role="radio">Menu lateral</button>
+      <div id="sbody">
+        <!-- Tema -->
+        <div class="spane" data-s="theme" role="tabpanel">
+          <p class="note">O tema escolhido é salvo automaticamente e vira o padrão: o Arsenal sempre abre com ele.</p>
+          <div id="themes" role="radiogroup" aria-label="Tema"></div>
+          <div class="row"><label for="animations">Animações<span class="sub">Abrir/fechar, trocar de pasta, popovers e ícones entrando.</span></label><input type="checkbox" class="switch" id="animations"></div>
         </div>
-      </div>
-      <div class="dock-only">
-        <div class="row stack"><label>Posição</label>
-          <div class="seg" id="ledge" role="radiogroup" aria-label="Posição do menu">
-            <button data-v="left" role="radio">Esquerda</button>
-            <button data-v="top" role="radio">Topo</button>
-            <button data-v="right" role="radio">Direita</button>
+
+        <!-- Fonte -->
+        <div class="spane" data-s="font" role="tabpanel">
+          <div id="fonts" role="radiogroup" aria-label="Fonte"></div>
+        </div>
+
+        <!-- Layout -->
+        <div class="spane" data-s="layout" role="tabpanel">
+          <div class="row stack"><label>Modo</label>
+            <div class="seg" id="lmode" role="radiogroup" aria-label="Modo da janela">
+              <button data-v="float" role="radio">Janela solta</button>
+              <button data-v="dock" role="radio">Menu lateral</button>
+            </div>
+          </div>
+          <div class="dock-only">
+            <div class="row stack"><label>Posição</label>
+              <div class="seg" id="ledge" role="radiogroup" aria-label="Posição do menu">
+                <button data-v="left" role="radio">Esquerda</button>
+                <button data-v="top" role="radio">Topo</button>
+                <button data-v="right" role="radio">Direita</button>
+              </div>
+            </div>
+            <div class="row stack"><label>Alinhamento</label>
+              <div class="seg" id="lalign" role="radiogroup" aria-label="Alinhamento do menu">
+                <button data-v="start" role="radio"></button>
+                <button data-v="center" role="radio">Centro</button>
+                <button data-v="end" role="radio"></button>
+              </div>
+            </div>
+            <div class="row stack"><label>Visibilidade</label>
+              <div class="seg" id="lvis" role="radiogroup" aria-label="Visibilidade do menu">
+                <button data-v="fixed" role="radio">Fixa</button>
+                <button data-v="ondemand" role="radio">Sob demanda</button>
+              </div>
+            </div>
+            <div class="row stack" id="lmonRow"><label>Monitor</label><div class="seg" id="lmon" role="radiogroup" aria-label="Monitor"></div></div>
+            <p class="note">Fixa: o menu fica sempre visível na borda. Sob demanda: só um badge pequeno fica na borda; passe o mouse ou clique nele para abrir o menu, e ele recolhe quando o mouse sai.</p>
+          </div>
+          <p class="note">Enquanto estas configurações estão abertas a janela fica solta; ao fechar, ela volta para o layout escolhido.</p>
+          <h3>Comportamento</h3>
+          <div class="row"><label for="blur">Fechar ao clicar fora da janela</label><input type="checkbox" class="switch" id="blur"></div>
+          <div class="row float-only"><label for="remember">Lembrar posição da janela</label><input type="checkbox" class="switch" id="remember"></div>
+          <div class="row"><label for="login">Iniciar com o Windows (na bandeja)</label><input type="checkbox" class="switch" id="login"></div>
+          <div class="row float-only"><label>Posição</label><button id="center" class="btn">Centralizar no monitor atual</button></div>
+        </div>
+
+        <!-- Ícones -->
+        <div class="spane" data-s="icons" role="tabpanel">
+          <div class="row">
+            <label for="iconSize">Tamanho dos ícones</label>
+            <div class="slider"><input type="range" id="iconSize" min="36" max="96" step="2"><output id="iconSizeOut"></output><button id="iconSizeReset" class="link" data-tip="Voltar ao tamanho padrão">padrão</button></div>
+          </div>
+          <div class="row"><label for="labels">Mostrar nome dos apps<span class="sub">No menu lateral compacto os nomes ficam sempre ocultos.</span></label><input type="checkbox" class="switch" id="labels"></div>
+        </div>
+
+        <!-- Fundo da janela -->
+        <div class="spane" data-s="bg" role="tabpanel">
+          <div class="seg" id="material" role="radiogroup" aria-label="Efeito de fundo">
+            <button data-v="clear" role="radio" data-tip="Janela transparente: dá para ver o que está atrás do Arsenal">Vidro</button>
+            <button data-v="acrylic" role="radio">Acrílico</button>
+            <button data-v="mica" role="radio">Mica</button>
+            <button data-v="none" role="radio">Sólido</button>
+          </div>
+          <p class="note" id="matNote"></p>
+          <div class="row">
+            <label for="opacity">Opacidade do painel</label>
+            <div class="slider"><input type="range" id="opacity" min="20" max="100" step="1"><output id="opacityOut"></output><button id="opacityReset" class="link" data-tip="Voltar ao padrão do tema">padrão</button></div>
           </div>
         </div>
-        <div class="row stack"><label>Alinhamento</label>
-          <div class="seg" id="lalign" role="radiogroup" aria-label="Alinhamento do menu">
-            <button data-v="start" role="radio"></button>
-            <button data-v="center" role="radio">Centro</button>
-            <button data-v="end" role="radio"></button>
+
+        <!-- Aplicativos -->
+        <div class="spane" data-s="apps" role="tabpanel">
+          <div class="row">
+            <label>Procurar ferramentas instaladas<span class="sub">ZAP, Burp, Wireshark, Zenmap e outras no Menu Iniciar. Os novos entram na pasta aberta.</span></label>
+            <button id="detect" class="btn btn-icon"></button>
+          </div>
+          <div class="row">
+            <label>Adicionar app instalado<span class="sub">Apps da Microsoft Store (como ChatGPT e Claude), sites instalados como app (PWA) e programas do Windows, escolhidos de uma lista.</span></label>
+            <button id="openPicker" class="btn btn-icon"></button>
           </div>
         </div>
-        <div class="row stack"><label>Visibilidade</label>
-          <div class="seg" id="lvis" role="radiogroup" aria-label="Visibilidade do menu">
-            <button data-v="fixed" role="radio">Fixa</button>
-            <button data-v="ondemand" role="radio">Sob demanda</button>
-          </div>
+
+        <!-- Atalhos e dicas -->
+        <div class="spane" data-s="keys" role="tabpanel">
+          <ul class="keys">
+            <li><span>Abrir / fechar o Arsenal de qualquer lugar</span><span class="kk"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>S</kbd></span></li>
+            <li><span>Renomear a pasta ou o app selecionado</span><span class="kk"><kbd>F2</kbd></span></li>
+            <li><span>Abrir as configurações</span><span class="kk"><kbd>Ctrl</kbd><kbd>,</kbd></span></li>
+            <li><span>Trocar de pasta</span><span class="kk"><kbd>Ctrl</kbd><kbd>Tab</kbd></span></li>
+            <li><span>Ir direto para a pasta 1 a 9</span><span class="kk"><kbd>Ctrl</kbd><kbd>1</kbd>…<kbd>9</kbd></span></li>
+            <li><span>Fechar popover, configurações ou janela</span><span class="kk"><kbd>Esc</kbd></span></li>
+          </ul>
+          <ul class="tips">
+            <li>Passe o mouse num app e clique nos <b>três pontinhos</b> (ou use o botão direito) para ver as ações.</li>
+            <li>Duplo clique no nome da pasta renomeia.</li>
+            <li>Arraste um <b>.exe</b> ou <b>.lnk</b> para dentro da janela para adicionar, ou use o botão <b>+</b>.</li>
+            <li>Arraste um app sobre o ícone de outra pasta para movê-lo; arraste entre apps para reordenar.</li>
+          </ul>
+          <p class="about">Arsenal <span id="version"></span><span class="float-only"> · arraste a barra superior para mover entre monitores</span></p>
         </div>
-        <div class="row stack" id="lmonRow"><label>Monitor</label><div class="seg" id="lmon" role="radiogroup" aria-label="Monitor"></div></div>
-        <p class="note">Fixa: o menu fica sempre visível na borda. Sob demanda: só um badge pequeno fica na borda; passe o mouse ou clique nele para abrir o menu, e ele recolhe quando o mouse sai.</p>
       </div>
+    </section>
 
-      <h2>Ícones</h2>
-      <div class="row">
-        <label for="iconSize">Tamanho dos ícones</label>
-        <div class="slider"><input type="range" id="iconSize" min="36" max="96" step="2"><output id="iconSizeOut"></output><button id="iconSizeReset" class="link" data-tip="Voltar ao tamanho padrão">padrão</button></div>
+    <section id="picker" aria-hidden="true" inert>
+      <div class="pk-head">
+        <div><h3>Adicionar app instalado</h3><p id="pkWhere" class="pk-sub"></p></div>
+        <button id="pkClose" class="icon-btn" aria-label="Fechar" data-tip="Fechar" data-kbd="Esc"><i data-icon="x" data-size="15" data-stroke="2.3"></i></button>
       </div>
-      <div class="row"><label for="labels">Mostrar nome dos apps</label><input type="checkbox" class="switch" id="labels"></div>
-
-      <h2>Fundo da janela</h2>
-      <div class="seg" id="material" role="radiogroup" aria-label="Efeito de fundo">
-        <button data-v="clear" role="radio" data-tip="Janela transparente: dá para ver o que está atrás do Arsenal">Vidro</button>
-        <button data-v="acrylic" role="radio">Acrílico</button>
-        <button data-v="mica" role="radio">Mica</button>
-        <button data-v="none" role="radio">Sólido</button>
+      <div class="pk-search"><i data-icon="search" data-size="15"></i><input id="pkSearch" placeholder="Buscar pelo nome" spellcheck="false" autocomplete="off"></div>
+      <div class="seg" id="pkFilter" role="radiogroup" aria-label="Tipo de app">
+        <button data-v="all" role="radio">Todos</button>
+        <button data-v="store" role="radio" data-tip="Apps da Microsoft Store (ChatGPT, Claude, Spotify...)">Store</button>
+        <button data-v="pwa" role="radio" data-tip="Sites instalados como app pelo Chrome ou Edge">PWA</button>
+        <button data-v="desktop" role="radio" data-tip="Programas instalados no Windows">Windows</button>
       </div>
-
-      <div class="row">
-        <label for="opacity">Opacidade do painel</label>
-        <div class="slider"><input type="range" id="opacity" min="20" max="100" step="1"><output id="opacityOut"></output><button id="opacityReset" class="link" data-tip="Voltar ao padrão do tema">padrão</button></div>
-      </div>
-      <div class="row"><label for="blur">Fechar ao clicar fora da janela</label><input type="checkbox" class="switch" id="blur"></div>
-      <div class="row"><label for="animations">Animações</label><input type="checkbox" class="switch" id="animations"></div>
-      <div class="row float-only"><label for="remember">Lembrar posição da janela</label><input type="checkbox" class="switch" id="remember"></div>
-      <div class="row"><label for="login">Iniciar com o Windows (na bandeja)</label><input type="checkbox" class="switch" id="login"></div>
-      <div class="row float-only"><label>Posição</label><button id="center" class="btn">Centralizar no monitor atual</button></div>
-      <h2>Aplicativos</h2>
-      <div class="row">
-        <label>Procurar ferramentas instaladas<span class="sub">ZAP, Burp, Wireshark, Zenmap e outras no Menu Iniciar. Os novos entram na pasta aberta.</span></label>
-        <button id="detect" class="btn btn-icon"></button>
-      </div>
-
-      <h2>Atalhos e dicas</h2>
-      <ul class="keys">
-        <li><span>Abrir / fechar o Arsenal de qualquer lugar</span><span class="kk"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>S</kbd></span></li>
-        <li><span>Renomear a pasta ou o app selecionado</span><span class="kk"><kbd>F2</kbd></span></li>
-        <li><span>Abrir as configurações</span><span class="kk"><kbd>Ctrl</kbd><kbd>,</kbd></span></li>
-        <li><span>Trocar de pasta</span><span class="kk"><kbd>Ctrl</kbd><kbd>Tab</kbd></span></li>
-        <li><span>Ir direto para a pasta 1 a 9</span><span class="kk"><kbd>Ctrl</kbd><kbd>1</kbd>…<kbd>9</kbd></span></li>
-        <li><span>Fechar popover, configurações ou janela</span><span class="kk"><kbd>Esc</kbd></span></li>
-      </ul>
-      <ul class="tips">
-        <li>Passe o mouse (ou clique com o botão direito) num app ou pasta para ver as ações.</li>
-        <li>Duplo clique no nome da pasta renomeia.</li>
-        <li>Arraste um <b>.exe</b> ou <b>.lnk</b> para dentro da janela para adicionar, ou use o botão <b>+</b>.</li>
-        <li>Arraste um app sobre o ícone de outra pasta para movê-lo; arraste entre apps para reordenar.</li>
-      </ul>
-
-      <p class="about">Arsenal <span id="version"></span><span class="float-only"> · arraste a barra superior para mover entre monitores</span></p>
+      <div id="pkList" role="listbox" aria-multiselectable="true"></div>
+      <div class="pk-foot"><span id="pkCount" class="pk-sub"></span><button id="pkAdd" class="btn primary" disabled>Adicionar</button></div>
     </section>
 
     <div id="toast" role="status"></div>

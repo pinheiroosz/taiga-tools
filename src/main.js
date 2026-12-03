@@ -1,4 +1,5 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, globalShortcut, nativeImage, nativeTheme, screen } = require('electron');
+const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -174,6 +175,127 @@ function detect() {
   return addPaths(unique);
 }
 
+// ---------- apps instalados (Microsoft Store, PWA e programas do Menu Iniciar) ----------
+// Esses apps não têm .exe/.lnk para escolher: o Windows os abre por um identificador (AppUserModelID),
+// por exemplo "Claude_pzs8sxrjxfjjc!Claude". A lista vem do mesmo lugar do Menu Iniciar (Get-StartApps).
+const SHELL_PREFIX = 'shell:AppsFolder\\';
+const shellPath = (appId) => SHELL_PREFIX + appId;
+
+function psJson(script) {
+  return new Promise((resolve) => {
+    const wrapped = '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; ' + script;
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', wrapped],
+      { timeout: 25000, maxBuffer: 32 * 1024 * 1024, windowsHide: true }, (err, stdout) => {
+        if (err) return resolve(null);
+        try { resolve(JSON.parse(stdout.trim() || 'null')); } catch { resolve(null); }
+      });
+  });
+}
+
+// store = app empacotado da Microsoft Store; pwa = site instalado pelo Chrome/Edge; desktop = programa comum
+const installedKind = (id) => (/_crx_/i.test(id) ? 'pwa' : id.includes('!') ? 'store' : 'desktop');
+
+let installedCache = { at: 0, list: [] };
+async function listInstalled(force) {
+  if (!force && installedCache.list.length && Date.now() - installedCache.at < 60000) return installedCache.list;
+  const raw = await psJson('Get-StartApps | Sort-Object Name | ConvertTo-Json -Compress');
+  const seen = new Set();
+  const list = (Array.isArray(raw) ? raw : raw ? [raw] : [])
+    .filter((x) => x && x.Name && x.AppID && !seen.has(x.AppID) && seen.add(x.AppID))
+    .map((x) => ({ name: String(x.Name), id: String(x.AppID), kind: installedKind(String(x.AppID)) }));
+  if (list.length) installedCache = { at: Date.now(), list };
+  return list.length ? list : installedCache.list;
+}
+
+// pasta de instalação de cada pacote da Store (para ler o ícone em alta resolução do manifesto)
+let appxPromise = null;
+function getAppxLocations() {
+  if (!appxPromise) {
+    appxPromise = psJson('Get-AppxPackage | Select-Object PackageFamilyName, InstallLocation | ConvertTo-Json -Compress').then((raw) => {
+      const map = {};
+      for (const p of Array.isArray(raw) ? raw : raw ? [raw] : []) if (p && p.PackageFamilyName && p.InstallLocation) map[p.PackageFamilyName] = p.InstallLocation;
+      return map;
+    });
+  }
+  return appxPromise;
+}
+
+// o manifesto (AppxManifest.xml) aponta o logo; os arquivos têm variantes (targetsize-256, scale-200...)
+function storeLogo(location, appId) {
+  try {
+    const xml = fs.readFileSync(path.join(location, 'AppxManifest.xml'), 'utf8');
+    const at = appId ? xml.indexOf(`Id="${appId}"`) : -1;
+    const logo = ((at >= 0 ? xml.slice(at) : xml).match(/Square44x44Logo="([^"]+)"/) || xml.match(/Square44x44Logo="([^"]+)"/) || [])[1];
+    if (!logo) return '';
+    const rel = logo.split(/[\\/]/).join(path.sep);
+    const dir = path.join(location, path.dirname(rel));
+    const ext = path.extname(rel);
+    const base = path.basename(rel, ext);
+    const have = new Set(fs.readdirSync(dir));
+    const order = ['targetsize-256', 'targetsize-128', 'targetsize-96', 'targetsize-64', 'targetsize-48', 'scale-400', 'scale-200', 'scale-150', 'scale-125']
+      .map((s) => `${base}.${s}${ext}`).concat(`${base}${ext}`);
+    for (const f of order) {
+      if (!have.has(f)) continue;
+      const img = nativeImage.createFromPath(path.join(dir, f));
+      if (!img.isEmpty()) return img.resize({ width: 96, height: 96, quality: 'best' }).toDataURL();
+    }
+  } catch { /* sem acesso ao pacote: usa o ícone do shell */ }
+  return '';
+}
+
+// GUIDs de pastas conhecidas do Windows que aparecem no começo dos identificadores do Menu Iniciar
+const KNOWN_DIRS = {
+  '6D809377-6AF0-444B-8957-A3773F02200E': process.env.ProgramW6432 || 'C:\\Program Files',
+  '7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E': process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)',
+  '1AC14E77-02E7-4E5D-B744-2EB1AE5198B7': path.join(process.env.windir || 'C:\\Windows', 'System32'),
+  'D65231B0-B2F1-4857-A4CE-A8E7C6EA7D27': path.join(process.env.windir || 'C:\\Windows', 'SysWOW64'),
+  'F38BF404-1D43-42F2-9305-67DE0B28FC23': process.env.windir || 'C:\\Windows',
+  'F1B32785-6FBA-4FCF-9D55-7B8E7F157091': process.env.LOCALAPPDATA || '',
+  '3EB685DB-65F9-4CF6-A03A-E3EF65729F3D': process.env.APPDATA || '',
+};
+function resolveAppIdPath(id) {
+  const m = id.match(/^\{([0-9A-Fa-f-]{36})\}[\\/](.+)$/);
+  if (m) { const base = KNOWN_DIRS[m[1].toUpperCase()]; return base ? path.join(base, m[2]) : null; }
+  return /^[A-Za-z]:[\\/]/.test(id) ? id : null;
+}
+
+const installedIconCache = new Map();
+async function installedIcon(appId) {
+  if (installedIconCache.has(appId)) return installedIconCache.get(appId);
+  let url = '';
+  if (appId.includes('!')) {
+    const [family, aid] = appId.split('!');
+    const loc = (await getAppxLocations())[family];
+    if (loc) url = storeLogo(loc, aid);
+  }
+  // programa comum: o identificador é o caminho do .exe (às vezes com o GUID de uma pasta conhecida); o ícone do
+  // arquivo é melhor que o genérico do shell
+  const exe = resolveAppIdPath(appId);
+  if (!url && exe && fs.existsSync(exe)) url = await iconFromFile(exe, true);
+  if (!url) {
+    try {
+      const img = await app.getFileIcon(shellPath(appId), { size: 'large' });
+      if (!img.isEmpty()) url = img.toDataURL();
+    } catch { /* sem ícone: a interface desenha uma letra */ }
+  }
+  installedIconCache.set(appId, url);
+  return url;
+}
+
+function addInstalled(items) {
+  const folder = targetFolder();
+  let added = 0;
+  for (const it of Array.isArray(items) ? items : []) {
+    const appId = String(it && it.id || '');
+    const name = String(it && it.name || '').trim().slice(0, 40);
+    if (!appId || !name || folder.apps.some((a) => a.appId === appId)) continue;
+    folder.apps.push({ id: newId(), name, path: shellPath(appId), appId });
+    added++;
+  }
+  if (added) saveStore();
+  return { added, folder: folder.name };
+}
+
 // ---------- ícones ----------
 let genericExePng = null;
 async function genericIcon() {
@@ -216,6 +338,7 @@ async function iconFromFile(file, rejectGeneric) {
 }
 
 async function loadIcon(entry) {
+  if (entry.appId) return installedIcon(entry.appId); // app da Store / PWA / Menu Iniciar
   const candidates = [];
   let target = entry.path;
   if (entry.path.toLowerCase().endsWith('.lnk')) {
@@ -250,7 +373,7 @@ async function buildState() {
   const apps = await Promise.all(list.map(async (a) => ({
     id: a.id,
     name: a.name,
-    missing: !fs.existsSync(a.path),
+    missing: a.appId ? false : !fs.existsSync(a.path),
     icon: await iconFor(a),
   })));
   return {
@@ -260,6 +383,9 @@ async function buildState() {
     apps,
     settings: store.settings,
     windowClear: clearWin,
+    layoutNow: layout(),
+    settingsSession,
+    uiSection,
     margin: winMargin,
     badge: isBadge(),
     dockExpanded: expanded,
@@ -287,12 +413,22 @@ let expanded = false;      // dock sob demanda: menu expandido?
 let floatHeight = 440;
 let dockContent = { w: 392, h: 420 };
 
-const layout = () => store.settings.layout;
+// "layout efetivo": enquanto as configurações estão abertas a janela vira "solta" (precisa de espaço), e ao fechar
+// volta ao layout escolhido. O layout salvo (store.settings.layout) nunca muda por causa disso.
+let settingsSession = false;   // configurações abertas?
+let uiSection = 'theme';       // seção aberta nas configurações (sobrevive à troca de janela)
+let swap = null;               // troca de janela em andamento
+
+const storedLayout = () => store.settings.layout;
+const layout = () => (settingsSession ? { ...storedLayout(), mode: 'float' } : storedLayout());
+const dockStored = () => storedLayout().mode === 'dock';
+const onDemandStored = () => dockStored() && storedLayout().visibility === 'ondemand';
 const isDock = () => layout().mode === 'dock';
 const isOnDemand = () => isDock() && layout().visibility === 'ondemand';
 const isBadge = () => isOnDemand() && !expanded;
-// o badge precisa ser redondo e sem fundo: força a janela transparente mesmo com acrílico/mica
-const wantClear = () => store.settings.material === 'clear' || isDock();
+// janela transparente: necessária para o vidro e para o menu lateral (barra + espaço livre para popovers).
+// Acrílico/Mica reais só funcionam em janela comum, por isso trocar entre os dois tipos recria a janela (sem piscar).
+const wantClear = () => store.settings.material === 'clear' || dockStored();
 const desiredMargin = () => (!clearWin ? 0 : isBadge() ? BADGE_MARGIN : isDock() ? DOCK_MARGIN : GLASS_MARGIN);
 const margin = () => winMargin;
 const dockDisplay = () => screen.getAllDisplays().find((d) => d.id === layout().display) || screen.getPrimaryDisplay();
@@ -329,6 +465,7 @@ function createWindow() {
 
   w.on('blur', () => {
     if (w !== win || !store.settings.closeOnBlur || dialogOpen || !w.isVisible() || w.webContents.isDevToolsOpened()) return;
+    if (settingsSession && dockStored()) return;      // configurações abertas sobre o menu lateral: não fecha sozinhas
     if (isDock()) { if (isOnDemand() && expanded) setExpanded(false); return; } // menu fixo nunca fecha sozinho
     hideWindow();
   });
@@ -343,29 +480,33 @@ function createWindow() {
   applyGeometry();
 }
 
-// recria a janela ao alternar entre transparente e normal, mantendo o painel no mesmo lugar (modo solto)
+// Troca a janela (transparente <-> normal) SEM piscar: a nova é criada escondida, carrega a interface e só
+// aparece, no mesmo lugar, quando já está desenhada; a antiga some depois. Nada de "reiniciar" na tela.
 function recreateWindow(prevMode) {
+  if (swap) return; // já trocando
   const old = win;
-  const wasVisible = old && old.isVisible();
+  const wasVisible = old.isVisible();
+  const wasFocused = old.isFocused();
   const [ox, oy] = old.getPosition();
   const panelX = ox + winMargin, panelY = oy + winMargin;
   hiding = false;
   fadeToken++;
-  if (!isOnDemand()) expanded = false;
-  createWindow();
-  if (!isDock()) {
-    if (prevMode === 'dock') placeWindow();                          // vindo do menu lateral: usa a posição salva da janela solta
-    else win.setPosition(panelX - winMargin, panelY - winMargin);    // só trocou o tipo de fundo: o painel não sai do lugar
-  }
+  if (!onDemandStored()) expanded = false;
+  createWindow(); // `win` passa a ser a nova janela (ainda escondida)
   const fresh = win;
-  old.destroy();
-  if (wasVisible || isDock()) {
-    fresh.once('ready-to-show', () => {
-      applyGeometry();
-      if (isDock()) fresh.showInactive(); else { fresh.show(); fresh.focus(); }
-      fresh.webContents.send('shown', false);
-    });
-  }
+  if (isDock()) applyGeometry();
+  else if (prevMode === 'dock') placeWindow();                     // vindo do menu lateral: posição salva da janela solta
+  else fresh.setPosition(panelX - winMargin, panelY - winMargin);  // só trocou o fundo: o painel não sai do lugar
+  const finish = () => {
+    if (!swap || swap.fresh !== fresh) return;
+    swap = null;
+    if (wasVisible || dockStored()) {
+      if (isDock() || !wasFocused) fresh.showInactive(); else { fresh.show(); fresh.focus(); }
+    }
+    setTimeout(() => { if (!old.isDestroyed()) old.destroy(); }, 160);
+  };
+  swap = { old, fresh, finish };
+  setTimeout(finish, 2500); // segurança: se a interface demorar, mostra mesmo assim
 }
 
 // aplica no sistema o que depende de API nativa
@@ -376,9 +517,9 @@ function applyNative() {
     if (!clearWin) {
       try { win.setBackgroundMaterial(s.material === 'clear' ? 'none' : s.material); } catch { /* Windows antigo */ }
     }
-    // o menu lateral/badge ficam sempre por cima e não ocupam a barra de tarefas
-    if (isDock()) win.setAlwaysOnTop(true, 'floating'); else win.setAlwaysOnTop(!!s.pinned);
-    win.setSkipTaskbar(isDock());
+    // o menu lateral/badge ficam sempre por cima e não ocupam a barra de tarefas (mesmo com as configurações abertas)
+    if (dockStored()) win.setAlwaysOnTop(true, 'floating'); else win.setAlwaysOnTop(!!s.pinned);
+    win.setSkipTaskbar(dockStored());
   }
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!s.launchAtLogin, args: ['--hidden'] });
 }
@@ -428,11 +569,11 @@ function setExpanded(v, focus = false) {
 
 function applySettings(prevMode) {
   if (win && !win.isDestroyed() && wantClear() !== clearWin) { recreateWindow(prevMode); return; }
-  if (!isOnDemand()) expanded = false;
+  if (!onDemandStored()) expanded = false;
   applyNative();
   applyGeometry();
-  if (prevMode === 'dock' && !isDock()) placeWindow();   // voltou para janela solta
-  if (isDock() && !win.isVisible()) win.showInactive();   // menu lateral/badge sempre visíveis
+  if (prevMode === 'dock' && !dockStored()) placeWindow();   // voltou para janela solta
+  if (dockStored() && !win.isVisible()) win.showInactive();   // menu lateral/badge sempre visíveis
 }
 
 // ---------- posição (vários monitores) ----------
@@ -578,8 +719,9 @@ function registerIpc() {
   ipcMain.handle('apps:launch', async (_e, id) => {
     const hit = findApp(id);
     if (!hit) return 'Aplicativo não encontrado';
-    if (!fs.existsSync(hit.app.path)) return 'Arquivo não encontrado: ' + hit.app.path;
-    const err = await shell.openPath(hit.app.path);
+    if (!hit.app.appId && !fs.existsSync(hit.app.path)) return 'Arquivo não encontrado: ' + hit.app.path;
+    // apps da Store/PWA abrem pelo identificador (shell:AppsFolder\...), os demais pelo caminho do arquivo
+    const err = await shell.openPath(hit.app.appId ? shellPath(hit.app.appId) : hit.app.path);
     if (!err) { hit.app.lastLaunch = Date.now(); saveStore(); }
     if (!err && store.settings.closeOnBlur) hideWindow();
     return err;
@@ -599,6 +741,15 @@ function registerIpc() {
       win.focus();
     }
   });
+
+  // apps instalados: lista, ícone sob demanda (a lista é grande) e adicionar vários de uma vez
+  ipcMain.handle('apps:installed', async (_e, force) => {
+    const list = await listInstalled(!!force);
+    const have = new Set(store.folders.flatMap((f) => f.apps.map((a) => a.appId).filter(Boolean)));
+    return { list: list.map((x) => ({ ...x, added: have.has(x.id) })), folder: targetFolder().name };
+  });
+  ipcMain.handle('apps:installedIcon', (_e, appId) => installedIcon(String(appId || '')));
+  ipcMain.handle('apps:addInstalled', (_e, items) => addInstalled(items));
 
   ipcMain.handle('apps:drop', (_e, paths) => addPaths(paths));
   ipcMain.handle('apps:detect', () => detect());
@@ -652,7 +803,7 @@ function registerIpc() {
     const f = snap && folderById(snap.folderId);
     const a = snap && snap.app;
     if (!f || !a || typeof a.id !== 'string' || typeof a.path !== 'string' || typeof a.name !== 'string') return false;
-    f.apps.splice(Math.min(Math.max(0, snap.index | 0), f.apps.length), 0, { id: a.id, name: a.name, path: a.path, ...(a.lastLaunch ? { lastLaunch: Number(a.lastLaunch) } : {}) });
+    f.apps.splice(Math.min(Math.max(0, snap.index | 0), f.apps.length), 0, { id: a.id, name: a.name, path: a.path, ...(typeof a.appId === 'string' ? { appId: a.appId } : {}), ...(a.lastLaunch ? { lastLaunch: Number(a.lastLaunch) } : {}) });
     saveStore();
     return true;
   });
@@ -679,6 +830,19 @@ function registerIpc() {
   ipcMain.handle('win:clickthrough', (_e, v) => {
     if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(!!v && isDock(), { forward: true });
   });
+  // configurações abertas/fechadas: a janela vira "solta" enquanto estiverem abertas e depois volta ao layout escolhido
+  ipcMain.handle('ui:settings', (_e, open, section) => {
+    if (section) uiSection = String(section).slice(0, 24);
+    const o = !!open;
+    if (o === settingsSession) return;
+    settingsSession = o;
+    applyNative();
+    applyGeometry();
+    if (o && dockStored()) placeWindow(); // abre no lugar salvo da janela solta
+  });
+  ipcMain.handle('ui:section', (_e, section) => { uiSection = String(section || 'theme').slice(0, 24); });
+  // a interface terminou de desenhar: se há uma troca de janela em andamento, é a hora de mostrar a nova
+  ipcMain.handle('ui:ready', (e) => { if (swap && e.sender === swap.fresh.webContents) swap.finish(); });
   ipcMain.handle('dock:expand', (_e, focus) => setExpanded(true, !!focus));
   ipcMain.handle('dock:collapse', () => setExpanded(false));
   ipcMain.handle('win:hide', () => hideWindow());
