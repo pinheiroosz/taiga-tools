@@ -489,3 +489,38 @@ html body.badge[data-material="none"] #panel { background: rgb(var(--bg-rgb)); }
 #snav .lw { display: grid; grid-template-columns: 0fr; opacity: 0; margin-left: 0; transition: grid-template-columns .34s cubic-bezier(.3, 1, .4, 1), opacity .22s ease, margin-left .34s cubic-bezier(.3, 1, .4, 1); }
 #snav .label { min-width: 0; overflow: hidden; white-space: nowrap; }
 #snav button.sel .lw { grid-template-columns: 1fr; opacity: 1; margin-left: 8px; }
+
+/* ---------- marca Taiga ---------- */
+html[data-theme="taiga-glass"] body.clear { --alpha-base: .26; }
+.logo-on-light { display: none; }
+html[data-tone="light"] .logo-on-dark { display: none; }
+html[data-tone="light"] .logo-on-light { display: block; }
+.brand { gap: 8px; color: var(--text); font-size: calc(15px * var(--fs, 1)); font-weight: 600; letter-spacing: .2px; text-transform: none; }
+.brand .mark { height: 18px; width: auto; display: block; }
+.about { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 22px; }
+.about .logo { height: 64px; width: auto; }
+.about .tagline { margin: 6px 0 0; font-size: calc(13px * var(--fs, 1)); font-weight: 500; color: var(--accent2); }
+.about .ver { margin: 0; font-size: calc(11.5px * var(--fs, 1)); color: var(--muted); }
+
+/* badge do menu lateral sob demanda: usa a imagem do badge da marca */
+#badge img { width: 100%; height: 100%; display: block; pointer-events: none; border-radius: 50%; }
+html body.badge #panel, html body.badge[data-material] #panel { background: none !important; box-shadow: 0 6px 16px rgba(0,0,0,.42) !important; }
+body.badge #panel::before, body.badge #panel::after { display: none; }
+.brand .mark.logo-on-light { display: none; }
+html[data-tone="light"] .brand .mark.logo-on-dark { display: none; }
+html[data-tone="light"] .brand .mark.logo-on-light { display: block; }
+/* a imagem preenche o botão inteiro (posição absoluta: percentuais em grid auto saem com tamanho intrínseco errado) */
+#badge img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+
+/* ---------- ícone do app (configurações) ---------- */
+#appicons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 6px; }
+.icon-card {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 4px 9px; border-radius: 14px; cursor: pointer;
+  border: 2px solid transparent; background: var(--surface); color: var(--text); text-align: center;
+  transition: transform .18s, border-color .18s, background .18s, box-shadow .2s;
+}
+.icon-card:hover { background: var(--surface-2); transform: translateY(-2px); }
+.icon-card.sel { border-color: var(--accent2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent2) 28%, transparent); }
+.icon-card img { width: 46px; height: 46px; display: block; filter: drop-shadow(0 3px 6px rgba(0,0,0,.3)); pointer-events: none; }
+.icon-card .nm { font-size: calc(11.5px * var(--fs, 1)); font-weight: 600; line-height: 1.2; }
+.icon-card .sub { font-size: calc(10px * var(--fs, 1)); color: var(--muted); margin-top: -3px; }

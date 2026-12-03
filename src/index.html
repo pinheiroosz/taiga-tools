@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="glass">
+<html lang="pt-BR" data-theme="taiga" data-font="poppins" data-tone="dark">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src 'self'; style-src 'self'; script-src 'self'">
-  <title>Arsenal</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'self'; script-src 'self'">
+  <title>Taiga</title>
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="themes.css">
   <link rel="stylesheet" href="styles.css">
@@ -14,8 +14,9 @@
     <div id="content">
       <div id="titlebar">
         <div class="brand">
-          <i data-icon="grip" data-size="14"></i>
-          <span>Arsenal</span>
+          <img class="mark logo-on-dark" src="assets/taiga-mark-on-dark.svg" alt="" draggable="false">
+          <img class="mark logo-on-light" src="assets/taiga-mark-on-light.svg" alt="" draggable="false">
+          <span>taiga</span>
         </div>
         <div class="actions">
           <button id="pin" class="icon-btn" data-tip="Manter por cima das outras janelas" aria-pressed="false">
@@ -34,7 +35,7 @@
       <section id="grid" aria-label="Aplicativos"></section>
     </div>
 
-    <button id="badge" aria-label="Abrir o Arsenal"></button>
+    <button id="badge" aria-label="Abrir o Taiga"><img src="assets/taiga-badge.svg" alt="" draggable="false"></button>
 
     <section id="settings" aria-hidden="true" inert>
       <nav id="snav" role="tablist" aria-label="Seções das configurações">
@@ -49,12 +50,12 @@
       <div id="sbody">
         <!-- Tema -->
         <div class="spane" data-s="theme" role="tabpanel">
-          <p class="note">O tema escolhido é salvo automaticamente e vira o padrão: o Arsenal sempre abre com ele.</p>
+          <p class="note">O tema escolhido é salvo automaticamente e vira o padrão: o Taiga sempre abre com ele.</p>
           <div id="themes" role="radiogroup" aria-label="Tema"></div>
 
           <h3>Fundo da janela</h3>
           <div class="seg" id="material" role="radiogroup" aria-label="Efeito de fundo">
-            <button data-v="clear" role="radio" data-tip="Janela transparente: dá para ver o que está atrás do Arsenal">Vidro</button>
+            <button data-v="clear" role="radio" data-tip="Janela transparente: dá para ver o que está atrás do Taiga">Vidro</button>
             <button data-v="acrylic" role="radio">Acrílico</button>
             <button data-v="mica" role="radio">Mica</button>
             <button data-v="none" role="radio">Sólido</button>
@@ -64,6 +65,11 @@
             <label for="opacity">Opacidade do painel</label>
             <div class="slider"><input type="range" id="opacity" min="20" max="100" step="1"><output id="opacityOut"></output><button id="opacityReset" class="link" data-tip="Voltar ao padrão do tema">padrão</button></div>
           </div>
+
+          <h3>Ícone do app</h3>
+          <p class="note">O ícone gravado no arquivo .exe é fixo no Windows. O Taiga troca o ícone da janela, da bandeja e dos atalhos para combinar com o tema: automático (segue o tema) ou o que você escolher.</p>
+          <div id="appicons" role="radiogroup" aria-label="Ícone do app"></div>
+          <div class="row"><label for="iconShortcuts">Trocar também os atalhos<span class="sub">Menu Iniciar, Área de Trabalho e botão fixado na barra de tarefas. Desligado, os atalhos voltam ao ícone padrão.</span></label><input type="checkbox" class="switch" id="iconShortcuts"></div>
 
           <h3>Interface</h3>
           <div class="row"><label for="animations">Animações<span class="sub">Abrir/fechar, trocar de pasta, popovers e ícones entrando.</span></label><input type="checkbox" class="switch" id="animations"></div>
@@ -143,7 +149,7 @@
         <!-- Atalhos e dicas -->
         <div class="spane" data-s="keys" role="tabpanel">
           <ul class="keys">
-            <li><span>Abrir / fechar o Arsenal de qualquer lugar</span><span class="kk"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>S</kbd></span></li>
+            <li><span>Abrir / fechar o Taiga de qualquer lugar</span><span class="kk"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>S</kbd></span></li>
             <li><span>Renomear a pasta ou o app selecionado</span><span class="kk"><kbd>F2</kbd></span></li>
             <li><span>Abrir as configurações</span><span class="kk"><kbd>Ctrl</kbd><kbd>,</kbd></span></li>
             <li><span>Trocar de pasta</span><span class="kk"><kbd>Ctrl</kbd><kbd>Tab</kbd></span></li>
@@ -156,7 +162,12 @@
             <li>Arraste um <b>.exe</b> ou <b>.lnk</b> para dentro da janela para adicionar, ou use o botão <b>+</b>.</li>
             <li>Arraste um app sobre o ícone de outra pasta para movê-lo; arraste entre apps para reordenar.</li>
           </ul>
-          <p class="about">Arsenal <span id="version"></span><span class="float-only"> · arraste a barra superior para mover entre monitores</span></p>
+          <div class="about">
+            <img class="logo logo-on-dark" src="assets/taiga-logo-horizontal-on-dark.svg" alt="taiga" draggable="false">
+            <img class="logo logo-on-light" src="assets/taiga-logo-horizontal-on-light.svg" alt="taiga" draggable="false">
+            <p class="tagline">Suas pastas, como uma floresta organizada.</p>
+            <p class="ver">Taiga <span id="version"></span><span class="float-only"> · arraste a barra superior para mover entre monitores</span></p>
+          </div>
         </div>
       </div>
     </section>

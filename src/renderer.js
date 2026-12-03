@@ -9,7 +9,7 @@ const settingsEl = $('settings');
 const popEl = $('popover');
 const tipEl = $('tooltip');
 
-let state = { active: null, folders: [], apps: [], settings: { iconSize: 58, fontScale: 1, showLabels: true, theme: 'glass', material: 'acrylic', opacity: null, animations: true, rememberPosition: true, pinned: false, closeOnBlur: false, launchAtLogin: false, layout: { mode: 'float', edge: 'left', align: 'center', visibility: 'fixed', display: null } }, badge: false, displays: [], recent: false, layoutNow: null, settingsSession: false, uiSection: 'theme' };
+let state = { active: null, folders: [], apps: [], settings: { iconSize: 58, fontScale: 1, showLabels: true, theme: 'taiga', material: 'acrylic', opacity: null, animations: true, rememberPosition: true, pinned: false, closeOnBlur: false, launchAtLogin: false, layout: { mode: 'float', edge: 'left', align: 'center', visibility: 'fixed', display: null } }, badge: false, displays: [], recent: false, layoutNow: null, settingsSession: false, uiSection: 'theme' };
 let dragIndex = -1;
 let dragAppId = null;
 let popFolderId = null;
@@ -39,7 +39,7 @@ let clickThrough = false;
 function setClickThrough(v) {
   if (v === clickThrough) return;
   clickThrough = v;
-  window.arsenal.setClickThrough(v);
+  window.taiga.setClickThrough(v);
 }
 function syncCompact() {
   const c = isCompact();
@@ -212,13 +212,13 @@ function openAppPopover(anchor, app) {
     popItem({ iconName: 'external-link', label: 'Abrir', run: () => { hidePopover(); launch(app.id); } }),
     popItem({ iconName: 'pencil', label: 'Renomear', run: () => { hidePopover(); startRenameApp(app.id); } }),
     popSep(),
-    ...(state.recent ? [popItem({ iconName: 'x', label: 'Remover dos recentes', run: async () => { hidePopover(); await window.arsenal.removeRecent(app.id); refresh(); } })] : [popItem({
+    ...(state.recent ? [popItem({ iconName: 'x', label: 'Remover dos recentes', run: async () => { hidePopover(); await window.taiga.removeRecent(app.id); refresh(); } })] : [popItem({
       iconName: 'trash', label: 'Excluir', danger: true,
       run: async () => {
         hidePopover();
-        const snap = await window.arsenal.removeApp(app.id);
+        const snap = await window.taiga.removeApp(app.id);
         await refresh();
-        toast(`"${app.name}" removido do Arsenal`, { label: 'Desfazer', run: async () => { await window.arsenal.restoreApp(snap); refresh({ animate: true }); } });
+        toast(`"${app.name}" removido do Taiga`, { label: 'Desfazer', run: async () => { await window.taiga.restoreApp(snap); refresh({ animate: true }); } });
       },
     })]),
   ]);
@@ -228,7 +228,7 @@ function openFolderPopover(anchor, folder) {
   if (folder.special) {
     openPopover(anchor, [
       popTitle(folder.name),
-      popItem({ iconName: 'trash', label: 'Limpar recentes', danger: true, run: async () => { hidePopover(); await window.arsenal.clearRecent(); await refresh(); toast('Recentes limpos'); } }),
+      popItem({ iconName: 'trash', label: 'Limpar recentes', danger: true, run: async () => { hidePopover(); await window.taiga.clearRecent(); await refresh(); toast('Recentes limpos'); } }),
     ]);
     return;
   }
@@ -241,7 +241,7 @@ function openFolderPopover(anchor, folder) {
       b.append(icon(name, 18));
       b.addEventListener('click', async (e) => {
         e.stopPropagation();
-        await window.arsenal.setFolderIcon(folder.id, name);
+        await window.taiga.setFolderIcon(folder.id, name);
         hidePopover();
         refresh();
       });
@@ -257,13 +257,16 @@ function openFolderPopover(anchor, folder) {
     popSep(),
     popItem({
       iconName: 'trash', label: 'Excluir pasta', danger: true, disabled: state.folders.length < 2, arm: 'Clique para confirmar',
-      run: async () => { hidePopover(); await window.arsenal.deleteFolder(folder.id); await refresh({ animate: true }); toast(`Pasta "${folder.name}" excluída`); },
+      run: async () => { hidePopover(); await window.taiga.deleteFolder(folder.id); await refresh({ animate: true }); toast(`Pasta "${folder.name}" excluída`); },
     }),
   ]);
 }
 
 // ---------- temas ----------
 const THEMES = [
+  { id: 'taiga', name: 'Taiga', tone: 'dark', bg: '#0B3A33', dots: ['#8FE3C0', '#2FA67F'] },
+  { id: 'taiga-light', name: 'Taiga Claro', tone: 'light', bg: '#E4F4EC', dots: ['#17604F', '#2FA67F'] },
+  { id: 'taiga-glass', name: 'Taiga Glass', tone: 'dark', bg: 'radial-gradient(circle at 20% 25%,#2FA67F,transparent 55%),radial-gradient(circle at 85% 30%,#8FE3C0,transparent 55%),radial-gradient(circle at 55% 95%,#17604F,transparent 55%),#0B3A33', dots: ['#E4F4EC', '#8FE3C0'] },
   { id: 'system', name: 'Sistema', bg: 'linear-gradient(115deg,#12141c 50%,#f2f3f8 50%)', dots: ['#6ea8ff', '#2f6bff'] },
   { id: 'dark', name: 'Escuro', bg: '#12141c', dots: ['#6ea8ff', '#a78bfa'] },
   { id: 'light', name: 'Claro', bg: '#f4f5fa', dots: ['#2f6bff', '#7c4dff'] },
@@ -277,7 +280,8 @@ const THEMES = [
 ];
 
 const FONTS = [
-  { id: 'default', name: 'Padrão', family: '"Segoe UI Variable Text","Segoe UI",sans-serif' },
+  { id: 'poppins', name: 'Poppins Medium', family: '"Poppins",sans-serif' },
+  { id: 'default', name: 'Windows (Segoe UI)', family: '"Segoe UI Variable Text","Segoe UI",sans-serif' },
   { id: 'system', name: 'Sistema', family: 'system-ui,sans-serif' },
   { id: 'manrope', name: 'Manrope', family: '"Manrope Variable"' },
   { id: 'inter', name: 'Inter', family: '"Inter Variable"' },
@@ -290,6 +294,15 @@ const FONTS = [
   { id: 'jetbrains-mono', name: 'JetBrains Mono', family: '"JetBrains Mono Variable",monospace' },
 ];
 
+const LIGHT_THEMES = new Set(['light', 'glass-light', 'taiga-light']);
+const themeTone = (id) => (LIGHT_THEMES.has(id) ? 'light' : 'dark'); // escolhe a versão do logo para fundo claro/escuro
+// ícone do app que cada tema usa no modo automático (o main tem o mesmo mapa; aqui só serve para a prévia)
+const THEME_ICON = {
+  taiga: 'taiga', 'taiga-light': 'taiga', 'taiga-glass': 'taiga', system: 'sistema', dark: 'escuro', light: 'claro', neon: 'neon',
+  glass: 'liquid-glass', 'glass-light': 'glass-claro', dracula: 'dracula', nord: 'nord', matrix: 'matrix', sunset: 'por-do-sol',
+};
+const effectiveIcon = (s) => (s.appIcon && s.appIcon !== 'auto' ? s.appIcon : THEME_ICON[s.theme] || 'taiga');
+
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 const resolveTheme = (id) => (id === 'system' ? (darkQuery.matches ? 'dark' : 'light') : id);
 
@@ -297,6 +310,7 @@ function applySettings(s) {
   state.settings = s;
   const root = document.documentElement;
   root.dataset.theme = resolveTheme(s.theme);
+  root.dataset.tone = themeTone(root.dataset.theme);
   root.dataset.font = s.font || 'default';
   if (s.opacity === null || s.opacity === undefined) root.style.removeProperty('--alpha');
   else root.style.setProperty('--alpha', String(s.opacity));
@@ -330,6 +344,8 @@ function applySettings(s) {
   $('labels').checked = s.showLabels;
   $('pin').setAttribute('aria-pressed', String(s.pinned));
   $('animations').checked = s.animations;
+  $('iconShortcuts').checked = s.iconShortcuts !== false;
+  syncAppIcons(s);
   $('blur').checked = s.closeOnBlur;
   $('remember').checked = s.rememberPosition;
   $('login').checked = s.launchAtLogin;
@@ -429,12 +445,12 @@ function fitCompactBar(L) {
   const changed = cur && (Math.abs(cur.w - bw) > 2 || Math.abs(cur.h - bh) > 2);
   if (!changed || !animOn()) {
     barAnim = 0;
-    window.arsenal.resize(...barWindow(L, bw, bh), { instant: true });
+    window.taiga.resize(...barWindow(L, bw, bh), { instant: true });
     return;
   }
   content.style.width = cur.w + 'px'; // começa no tamanho de agora...
   content.style.height = cur.h + 'px';
-  window.arsenal.resize(...barWindow(L, Math.max(cur.w, bw), Math.max(cur.h, bh)), { instant: true }); // janela já cabe nos dois
+  window.taiga.resize(...barWindow(L, Math.max(cur.w, bw), Math.max(cur.h, bh)), { instant: true }); // janela já cabe nos dois
   void content.offsetWidth;
   content.style.transition = 'width .3s cubic-bezier(.3, 1, .4, 1), height .3s cubic-bezier(.3, 1, .4, 1)';
   content.style.width = bw + 'px'; // ...e vai até o novo
@@ -445,7 +461,7 @@ function fitCompactBar(L) {
     content.style.transition = '';
     content.style.width = '';
     content.style.height = '';
-    window.arsenal.resize(...barWindow(L, bw, bh), { instant: true }); // agora a janela encolhe até o tamanho final
+    window.taiga.resize(...barWindow(L, bw, bh), { instant: true }); // agora a janela encolhe até o tamanho final
   }, 340);
 }
 
@@ -466,7 +482,7 @@ function fitWindow() {
     const rows = Math.max(1, Math.ceil((state.apps.length + (state.recent ? 0 : 1)) / cols));
     const natural = 112 + rows * (rowH + 8); // barra + abas + linhas + respiro
     const min = (settingsOpen() || pickerOpen()) ? 560 : (L.mode === 'dock' ? 190 : 250);
-    window.arsenal.resize(Math.max(natural, min), w);
+    window.taiga.resize(Math.max(natural, min), w);
   });
 }
 
@@ -481,7 +497,41 @@ function syncOpacity() {
 }
 
 async function save(patch) {
-  applySettings(await window.arsenal.setSettings(patch));
+  applySettings(await window.taiga.setSettings(patch));
+}
+
+// ---- ícone do app (automático ou escolhido) ----
+function buildAppIcons() {
+  const wrap = $('appicons');
+  const make = (id, label, sub) => {
+    const b = document.createElement('button');
+    b.className = 'icon-card';
+    b.dataset.id = id;
+    b.setAttribute('role', 'radio');
+    const img = document.createElement('img');
+    img.alt = '';
+    img.draggable = false;
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = label;
+    b.append(img, nm);
+    if (sub) { const sb = document.createElement('span'); sb.className = 'sub'; sb.textContent = sub; b.appendChild(sb); }
+    b.addEventListener('click', () => save({ appIcon: id }));
+    return b;
+  };
+  wrap.appendChild(make('auto', 'Automático', 'segue o tema'));
+  for (const ic of state.appIcons || []) { const b = make(ic.id, ic.name); b.querySelector('img').src = `assets/icons/${ic.id}.png`; wrap.appendChild(b); }
+}
+
+function syncAppIcons(s) {
+  const auto = document.querySelector('#appicons .icon-card[data-id="auto"] img');
+  if (auto) auto.src = `assets/icons/${THEME_ICON[s.theme] || 'taiga'}.png`; // o automático mostra o que o TEMA escolheria
+  const cur = s.appIcon || 'auto';
+  document.querySelectorAll('#appicons .icon-card').forEach((b) => {
+    const sel = b.dataset.id === cur;
+    b.classList.toggle('sel', sel);
+    b.setAttribute('aria-checked', String(sel));
+  });
 }
 
 function buildSettings() {
@@ -545,13 +595,14 @@ function buildSettings() {
   $('openPicker').append(icon('store', 14), document.createTextNode('Escolher app…'));
   $('openPicker').addEventListener('click', openPicker);
   $('blur').addEventListener('change', (e) => save({ closeOnBlur: e.target.checked }));
+  buildAppIcons();
+  $('iconShortcuts').addEventListener('change', (e) => save({ iconShortcuts: e.target.checked }));
   $('animations').addEventListener('change', (e) => save({ animations: e.target.checked }));
   $('remember').addEventListener('change', (e) => save({ rememberPosition: e.target.checked }));
   $('login').addEventListener('change', (e) => save({ launchAtLogin: e.target.checked }));
-  $('badge').append(icon('layout-grid', 24, 1.8));
   document.querySelectorAll('#snav button').forEach((b) => b.addEventListener('click', () => selectSection(b.dataset.s)));
   selectSection(state.uiSection || 'theme', false);
-  $('center').addEventListener('click', () => { window.arsenal.center(); toast('Janela centralizada'); });
+  $('center').addEventListener('click', () => { window.taiga.center(); toast('Janela centralizada'); });
 }
 
 // ---- seções das configurações ----
@@ -568,7 +619,7 @@ function selectSection(id, notify = true) {
   document.querySelectorAll('.spane').forEach((p) => p.classList.toggle('active', p.dataset.s === id));
   $('sbody').scrollTop = 0;
   if (id === 'theme') syncOpacity();
-  if (notify) window.arsenal.setSection(id);
+  if (notify) window.taiga.setSection(id);
 }
 
 // parte visual: abre/fecha o painel (não mexe na janela)
@@ -587,7 +638,7 @@ function paintSettings(open) {
 async function setSettingsOpen(open) {
   if (open && pickerOpen()) closePicker();
   paintSettings(open);
-  await window.arsenal.settingsSession(open, curSection);
+  await window.taiga.settingsSession(open, curSection);
   await refresh();
 }
 const settingsOpen = () => settingsEl.classList.contains('open');
@@ -604,16 +655,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const onDemandOpen = () => nowLayout().mode === 'dock' && nowLayout().visibility === 'ondemand' && !state.badge;
 let badgeTimer;
 let collapseTimer;
-$('badge').addEventListener('mouseenter', () => { clearTimeout(badgeTimer); badgeTimer = setTimeout(() => window.arsenal.expand(false), 140); });
+$('badge').addEventListener('mouseenter', () => { clearTimeout(badgeTimer); badgeTimer = setTimeout(() => window.taiga.expand(false), 140); });
 $('badge').addEventListener('mouseleave', () => clearTimeout(badgeTimer));
-$('badge').addEventListener('click', () => { clearTimeout(badgeTimer); window.arsenal.expand(true); });
+$('badge').addEventListener('click', () => { clearTimeout(badgeTimer); window.taiga.expand(true); });
 
 // não recolhe enquanto o usuário está no meio de algo
 const collapseBlocked = () => state.settings.pinned || settingsOpen() || pickerOpen() || popEl.classList.contains('show') || dragIndex >= 0 || !!document.querySelector('.name-edit, .tab input');
 async function collapseNow() {
   clearTimeout(collapseTimer);
   if (animOn()) { content.classList.add('leaving'); await sleep(150); }
-  await window.arsenal.collapse();
+  await window.taiga.collapse();
 }
 content.addEventListener('mouseenter', () => clearTimeout(collapseTimer));
 content.addEventListener('mouseleave', () => {
@@ -622,7 +673,7 @@ content.addEventListener('mouseleave', () => {
   collapseTimer = setTimeout(() => { if (onDemandOpen() && !collapseBlocked()) collapseNow(); }, 650);
 });
 // "fechar" no modo sob demanda apenas recolhe para o badge
-const closeWindow = () => (onDemandOpen() ? collapseNow() : window.arsenal.hide());
+const closeWindow = () => (onDemandOpen() ? collapseNow() : window.taiga.hide());
 $('close').addEventListener('click', closeWindow);
 
 // reflexo do Liquid Glass seguindo o mouse
@@ -652,7 +703,7 @@ function tabButton(folder) {
     if (id === state.active) return;
     state.active = id; // atualização imediata: a animação começa no mesmo instante do clique
     syncTabs();
-    await window.arsenal.selectFolder(id);
+    await window.taiga.selectFolder(id);
     refresh({ animate: true });
   });
   b.addEventListener('dblclick', () => { if (!b._f.special) startRename(b._f.id); });
@@ -668,7 +719,7 @@ function tabButton(folder) {
     const id = dragAppId;
     dragAppId = null;
     dragIndex = -1;
-    const dest = await window.arsenal.moveApp(id, b._f.id);
+    const dest = await window.taiga.moveApp(id, b._f.id);
     if (dest) toast(`Movido para "${dest}"`);
     refresh();
   });
@@ -715,7 +766,7 @@ function plusTab() {
   b.setAttribute('aria-label', 'Nova pasta');
   b.append(icon('plus', 14, 2.2));
   b.addEventListener('click', async () => {
-    const id = await window.arsenal.createFolder();
+    const id = await window.taiga.createFolder();
     popFolderId = id;
     await refresh({ animate: true });
     popFolderId = null;
@@ -742,10 +793,10 @@ async function startRename(id) {
   if (!f || f.special) return;
   if (isCompact()) { // barra só de ícones: não há rótulo para editar, usa o popover
     const tab = tabsEl.querySelector(`.tab[data-id="${id}"]`);
-    if (tab) openRenamePopover(tab, f.name, 24, (v) => window.arsenal.renameFolder(id, v));
+    if (tab) openRenamePopover(tab, f.name, 24, (v) => window.taiga.renameFolder(id, v));
     return;
   }
-  if (id !== state.active) { await window.arsenal.selectFolder(id); await refresh(); }
+  if (id !== state.active) { await window.taiga.selectFolder(id); await refresh(); }
   const tab = tabsEl.querySelector(`.tab[data-id="${id}"]`);
   if (!tab) return;
   hideTip();
@@ -763,7 +814,7 @@ async function startRename(id) {
     if (done) return;
     done = true;
     let name = old;
-    if (save && input.value.trim() && input.value.trim() !== old) name = (await window.arsenal.renameFolder(id, input.value)) || old;
+    if (save && input.value.trim() && input.value.trim() !== old) name = (await window.taiga.renameFolder(id, input.value)) || old;
     label.textContent = name; // tira o <input>: updateTab não mexe no rótulo enquanto há edição
     refresh();
   };
@@ -782,7 +833,7 @@ function startRenameApp(id) {
   if (!t) return;
   if (isCompact()) {
     const a = state.apps.find((x) => x.id === id);
-    if (a) openRenamePopover(t, a.name, 40, (v) => window.arsenal.renameApp(id, v));
+    if (a) openRenamePopover(t, a.name, 40, (v) => window.taiga.renameApp(id, v));
     return;
   }
   hidePopover();
@@ -802,7 +853,7 @@ function startRenameApp(id) {
   const finish = async (save) => {
     if (done) return;
     done = true;
-    if (save && input.value.trim() && input.value.trim() !== old) await window.arsenal.renameApp(id, input.value);
+    if (save && input.value.trim() && input.value.trim() !== old) await window.taiga.renameApp(id, input.value);
     await refresh();
     grid.querySelector(`.tile[data-id="${id}"]`)?.focus({ preventScroll: true });
   };
@@ -875,7 +926,7 @@ function tile(app, index) {
     hidePopover();
     dragIndex = index;
     dragAppId = app.id;
-    e.dataTransfer.setData('text/x-arsenal', app.id);
+    e.dataTransfer.setData('text/x-taiga', app.id);
     e.dataTransfer.effectAllowed = 'move';
     requestAnimationFrame(() => b.classList.add('dragging'));
   });
@@ -889,7 +940,7 @@ function tile(app, index) {
     const from = dragIndex;
     dragIndex = -1;
     dragAppId = null;
-    await window.arsenal.reorder(from, index);
+    await window.taiga.reorder(from, index);
     refresh();
   });
   return b;
@@ -916,7 +967,7 @@ function openPicker() {
   msg.querySelector('svg').classList.add('spin');
   $('pkList').replaceChildren(msg);
   updatePickerFooter();
-  window.arsenal.listInstalled(false).then((r) => {
+  window.taiga.listInstalled(false).then((r) => {
     pk.list = r.list;
     $('pkWhere').textContent = `Os escolhidos entram na pasta "${r.folder}"`;
     renderPicker();
@@ -989,7 +1040,7 @@ function renderPicker() {
       if (!en.isIntersecting) continue;
       const el = en.target;
       pk.io.unobserve(el);
-      window.arsenal.installedIcon(el.dataset.id).then((url) => {
+      window.taiga.installedIcon(el.dataset.id).then((url) => {
         if (!url) return;
         const img = document.createElement('img');
         img.className = 'pk-ico';
@@ -1008,14 +1059,14 @@ $('pkClose').addEventListener('click', closePicker);
 $('pkAdd').addEventListener('click', async () => {
   const items = [...pk.selected.values()].map(({ id, name }) => ({ id, name }));
   if (!items.length) return;
-  const r = await window.arsenal.addInstalled(items);
+  const r = await window.taiga.addInstalled(items);
   closePicker();
   toast(r.added ? `${r.added} app(s) adicionado(s) em "${r.folder}"` : 'Esses apps já estavam adicionados');
   refresh({ animate: true });
 });
 
 async function pickFile() {
-  const n = await window.arsenal.pick();
+  const n = await window.taiga.pick();
   if (n) { toast(`${n} adicionado(s)`); refresh({ animate: true }); }
 }
 
@@ -1054,7 +1105,7 @@ function render(animate = false) {
 }
 
 async function refresh({ animate = false } = {}) {
-  const s = await window.arsenal.state();
+  const s = await window.taiga.state();
   state = s;
   applySettings(s.settings);
   document.body.classList.toggle('clear', !!s.windowClear);
@@ -1069,13 +1120,13 @@ async function refresh({ animate = false } = {}) {
 }
 
 async function launch(id) {
-  const err = await window.arsenal.launch(id);
+  const err = await window.taiga.launch(id);
   if (err) toast(err);
 }
 
 // detectar instalados (vão para a pasta ativa)
 $('detect').addEventListener('click', async () => {
-  const n = await window.arsenal.detect();
+  const n = await window.taiga.detect();
   toast(n ? `${n} aplicativo(s) encontrado(s)` : 'Nada novo encontrado no Menu Iniciar');
   if (n) refresh({ animate: true });
 });
@@ -1091,7 +1142,7 @@ window.addEventListener('drop', async (e) => {
   e.preventDefault();
   depth = 0;
   dropzone.classList.remove('on');
-  const n = await window.arsenal.dropFiles(e.dataTransfer.files);
+  const n = await window.taiga.dropFiles(e.dataTransfer.files);
   toast(n ? `${n} adicionado(s)` : 'Use arquivos .exe, .lnk, .bat, .cmd ou .jar');
   if (n) refresh({ animate: true });
 });
@@ -1120,30 +1171,30 @@ window.addEventListener('keydown', async (e) => {
   } else if (e.ctrlKey && /^[1-9]$/.test(e.key)) {
     target = ids[Number(e.key) - 1];
   }
-  if (target) { e.preventDefault(); await window.arsenal.selectFolder(target); refresh({ animate: true }); }
+  if (target) { e.preventDefault(); await window.taiga.selectFolder(target); refresh({ animate: true }); }
 });
 
 // animação de abrir / fechar a janela
-window.arsenal.on('shown', (animate) => {
+window.taiga.on('shown', (animate) => {
   content.classList.remove('leaving', 'enter');
   if (animate && animOn()) { void content.offsetWidth; content.classList.add('enter'); fadePanel(); }
   setSettingsOpen(false);
   refresh({ animate });
 });
-window.arsenal.on('dock-state', async (open) => {
+window.taiga.on('dock-state', async (open) => {
   content.classList.remove('leaving', 'enter');
   await refresh({ animate: open });
   if (open && animOn()) { void content.offsetWidth; content.classList.add('enter'); fadePanel(); }
 });
-window.arsenal.on('will-hide', () => { hidePopover(); hideTip(); if (animOn()) content.classList.add('leaving'); });
+window.taiga.on('will-hide', () => { hidePopover(); hideTip(); if (animOn()) content.classList.add('leaving'); });
 
 hydrateIcons(); // ícones do Lucide que estão no HTML
 (async () => {
   // se esta janela nasceu de uma troca (ex.: Liquid Glass / Vidro), as configurações abertas continuam abertas
-  const first = await window.arsenal.state();
+  const first = await window.taiga.state();
   state = first;
   buildSettings();
   if (first.settingsSession) { selectSection(first.uiSection, false); paintSettings(true); }
   await refresh({ animate: true });
-  window.arsenal.ready(); // o main mostra a janela nova só agora, já desenhada
+  window.taiga.ready(); // o main mostra a janela nova só agora, já desenhada
 })();

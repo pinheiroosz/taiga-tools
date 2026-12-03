@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-contextBridge.exposeInMainWorld('arsenal', {
+contextBridge.exposeInMainWorld('taiga', {
   state: () => ipcRenderer.invoke('state'),
   selectFolder: (id) => ipcRenderer.invoke('folder:select', id),
   createFolder: () => ipcRenderer.invoke('folder:create'),

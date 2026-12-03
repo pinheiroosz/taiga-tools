@@ -1,9 +1,12 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, globalShortcut, nativeImage, nativeTheme, screen } = require('electron');
 const { execFile } = require('child_process');
+const { updateShortcutIcons, defaultShortcutDirs } = require('./shortcuts');
 const fs = require('fs');
 const path = require('path');
 
-const ICON_PATH = path.join(__dirname, '..', 'build', 'icon.png');
+// ícone da marca Taiga: o .ico tem 16–256 px, então janela, bandeja e instalador pegam o tamanho certo
+const ICON_PATH = path.join(__dirname, '..', 'build', 'icon.ico');
+const APP_ID = 'br.com.ravenferramentas.taiga';
 const GLOBAL_SHORTCUT = 'Control+Alt+S';
 const WIDTH = 560;
 
@@ -12,10 +15,12 @@ const KNOWN = /\b(zap|zenmap|burp|wireshark|ghidra|metasploit|autopsy|fiddler|x6
 const IGNORE = /uninstall|desinstal|remove|readme|manual|document|licen|help|ajuda|release notes/i;
 
 const DEFAULT_SETTINGS = {
-  theme: 'glass',          // system | dark | light | neon | glass | glass-light | dracula | nord | matrix | sunset
+  theme: 'taiga',          // taiga | taiga-light | taiga-glass | system | dark | light | neon | glass | glass-light | dracula | nord | matrix | sunset
   material: 'acrylic',     // acrylic | mica | none
   opacity: null,           // null = padrão do tema; ou 0.2–1
-  font: 'default',         // default | system | manrope | inter | outfit | sora | dm-sans | plus-jakarta-sans | space-grotesk | geist | jetbrains-mono
+  appIcon: 'auto',         // auto (segue o tema) ou o id de um ícone (taiga, neon, dracula...)
+  iconShortcuts: true,     // também troca o ícone dos atalhos (Menu Iniciar, Área de Trabalho, barra de tarefas)
+  font: 'poppins',         // poppins (Taiga) | default | system | manrope | inter | outfit | sora | dm-sans | plus-jakarta-sans | space-grotesk | geist | jetbrains-mono
   fontScale: 1,            // tamanho do texto: 0.8–1.4
   iconSize: 58,            // px, 36–96
   showLabels: true,        // mostrar o nome embaixo de cada app
@@ -28,8 +33,18 @@ const DEFAULT_SETTINGS = {
   position: null,          // { x, y } da última posição
 };
 // modo de cor que o Windows usa para tingir o acrílico/mica em cada tema
-const FONTS = ['default', 'system', 'manrope', 'inter', 'outfit', 'sora', 'dm-sans', 'plus-jakarta-sans', 'space-grotesk', 'geist', 'jetbrains-mono'];
-const THEME_MODE = { system: 'system', dark: 'dark', light: 'light', neon: 'dark', glass: 'dark', 'glass-light': 'light', dracula: 'dark', nord: 'dark', matrix: 'dark', sunset: 'dark' };
+const FONTS = ['poppins', 'default', 'system', 'manrope', 'inter', 'outfit', 'sora', 'dm-sans', 'plus-jakarta-sans', 'space-grotesk', 'geist', 'jetbrains-mono'];
+// ícones do app por tema (pacote "Taiga ícones por tema"); os temas Taiga usam o ícone verde da marca
+const APP_ICONS = [
+  { id: 'taiga', name: 'Taiga' }, { id: 'sistema', name: 'Sistema' }, { id: 'escuro', name: 'Escuro' }, { id: 'claro', name: 'Claro' },
+  { id: 'liquid-glass', name: 'Liquid Glass' }, { id: 'glass-claro', name: 'Glass Claro' }, { id: 'neon', name: 'Neon' },
+  { id: 'dracula', name: 'Dracula' }, { id: 'nord', name: 'Nord' }, { id: 'matrix', name: 'Matrix' }, { id: 'por-do-sol', name: 'Pôr do sol' },
+];
+const THEME_ICON = {
+  taiga: 'taiga', 'taiga-light': 'taiga', 'taiga-glass': 'taiga', system: 'sistema', dark: 'escuro', light: 'claro', neon: 'neon',
+  glass: 'liquid-glass', 'glass-light': 'glass-claro', dracula: 'dracula', nord: 'nord', matrix: 'matrix', sunset: 'por-do-sol',
+};
+const THEME_MODE = { taiga: 'dark', 'taiga-light': 'light', 'taiga-glass': 'dark', system: 'system', dark: 'dark', light: 'light', neon: 'dark', glass: 'dark', 'glass-light': 'light', dracula: 'dark', nord: 'dark', matrix: 'dark', sunset: 'dark' };
 
 let win = null;
 let tray = null;
@@ -41,7 +56,19 @@ let store = { initialized: false, active: null, folders: [], settings: { ...DEFA
 const iconCache = new Map();
 
 // ---------- persistência ----------
-const storeFile = () => path.join(app.getPath('userData'), 'arsenal.json');
+const storeFile = () => path.join(app.getPath('userData'), 'taiga.json');
+
+// O app se chamava Arsenal: se ainda não há dados do Taiga, copia as pastas e configurações do arquivo antigo
+// (%APPDATA%rsenalrsenal.json). A cópia é só na primeira execução; o arquivo antigo fica intacto.
+function migrateLegacyData() {
+  try {
+    if (fs.existsSync(storeFile())) return;
+    const legacy = path.join(app.getPath('appData'), 'arsenal', 'arsenal.json');
+    if (!fs.existsSync(legacy)) return;
+    fs.mkdirSync(path.dirname(storeFile()), { recursive: true });
+    fs.copyFileSync(legacy, storeFile());
+  } catch { /* sem migração: começa do zero */ }
+}
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 // pastas principais, com o ícone Lucide de cada uma; nomes antigos são reaproveitados
@@ -94,6 +121,11 @@ function loadStore() {
   store.settings.layout = { ...DEFAULT_SETTINGS.layout, ...(store.settings.layout || {}) };
   if (!store.folders.length) store.folders = [{ id: newId(), name: 'Segurança', apps: [] }];
   migrateFolders();
+  // identidade Taiga: quem nunca escolheu fonte passa para a Poppins (uma vez)
+  if ((store.schema || 0) < 5) {
+    if (store.settings.font === 'default') store.settings.font = 'poppins';
+    store.schema = 5;
+  }
   if (!store.folders.some((f) => f.id === store.active)) store.active = store.folders[0].id;
 }
 function saveStore() {
@@ -301,7 +333,7 @@ function addInstalled(items) {
 let genericExePng = null;
 async function genericIcon() {
   if (genericExePng === null) {
-    try { genericExePng = (await app.getFileIcon('C:\\__arsenal_inexistente__.exe', { size: 'large' })).toPNG(); }
+    try { genericExePng = (await app.getFileIcon('C:\\__taiga_inexistente__.exe', { size: 'large' })).toPNG(); }
     catch { genericExePng = Buffer.alloc(0); }
   }
   return genericExePng;
@@ -384,6 +416,8 @@ async function buildState() {
     apps,
     settings: store.settings,
     windowClear: clearWin,
+    appIcons: APP_ICONS,
+    appIconNow: currentIconId(),
     layoutNow: layout(),
     settingsSession,
     uiSection,
@@ -448,7 +482,7 @@ function createWindow() {
     minimizable: false,
     fullscreenable: false,
     show: false,
-    icon: ICON_PATH,
+    icon: windowIconPath(),
     backgroundColor: '#00000000',
     ...(clearWin
       ? { transparent: true, hasShadow: false }
@@ -510,6 +544,35 @@ function recreateWindow(prevMode) {
   setTimeout(finish, 2500); // segurança: se a interface demorar, mostra mesmo assim
 }
 
+// ---------- ícone do app: segue o tema (automático) ou o escolhido ----------
+// Os .ico ficam em resources\icons (instalado) ou build\icons (desenvolvimento): precisam ser arquivos reais no disco
+// porque os atalhos do Windows não leem de dentro do asar.
+const iconsDir = () => (app.isPackaged ? path.join(process.resourcesPath, 'icons') : path.join(__dirname, '..', 'build', 'icons'));
+const iconFile = (id) => path.join(iconsDir(), `${id}.ico`);
+function currentIconId() {
+  const s = store.settings;
+  if (s.appIcon !== 'auto' && APP_ICONS.some((i) => i.id === s.appIcon)) return s.appIcon;
+  return THEME_ICON[s.theme] || 'taiga';
+}
+const windowIconPath = () => (fs.existsSync(iconFile(currentIconId())) ? iconFile(currentIconId()) : ICON_PATH);
+
+let appliedIconKey = null;
+function syncAppIcon() {
+  const id = currentIconId();
+  const file = iconFile(id);
+  if (!fs.existsSync(file)) return;
+  const img = nativeImage.createFromPath(file);
+  if (win && !win.isDestroyed()) win.setIcon(img);            // botão da barra de tarefas / Alt+Tab
+  if (tray && !tray.isDestroyed()) tray.setImage(img);        // bandeja
+  // atalhos: só no app instalado (em desenvolvimento o executável é o do Electron). Desligado = volta ao ícone padrão do .exe.
+  const on = !!store.settings.iconShortcuts;
+  const key = `${id}:${on}`;
+  if (key !== appliedIconKey && app.isPackaged) {
+    appliedIconKey = key;
+    updateShortcutIcons(on ? file : process.execPath, { exe: process.execPath, dirs: defaultShortcutDirs(app) });
+  }
+}
+
 // aplica no sistema o que depende de API nativa
 function applyNative() {
   const s = store.settings;
@@ -523,6 +586,7 @@ function applyNative() {
     win.setSkipTaskbar(dockStored());
   }
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!s.launchAtLogin, args: ['--hidden'] });
+  syncAppIcon();
 }
 
 // posição e tamanho do menu lateral: o PAINEL (sem a margem) encosta na borda do monitor escolhido
@@ -898,12 +962,13 @@ function registerIpc() {
       s.theme = p.theme;
       // Liquid Glass usa a janela transparente; sair dele volta para o acrílico
       if (!('material' in p)) {
-        if (p.theme.startsWith('glass')) s.material = 'clear';
+        if (p.theme.includes('glass')) s.material = 'clear';
         else if (s.material === 'clear') s.material = 'acrylic';
       }
     }
     if (['clear', 'acrylic', 'mica', 'none'].includes(p.material)) s.material = p.material;
     if (FONTS.includes(p.font)) s.font = p.font;
+    if ('appIcon' in p) s.appIcon = p.appIcon === 'auto' || APP_ICONS.some((i) => i.id === p.appIcon) ? p.appIcon : 'auto';
     if ('iconSize' in p) s.iconSize = Math.min(96, Math.max(36, Math.round(Number(p.iconSize) || DEFAULT_SETTINGS.iconSize)));
     if ('fontScale' in p) s.fontScale = Math.round(Math.min(1.4, Math.max(0.8, Number(p.fontScale) || 1)) * 100) / 100;
     if (typeof p.showLabels === 'boolean') s.showLabels = p.showLabels;
@@ -916,7 +981,7 @@ function registerIpc() {
       if ('display' in L) s.layout.display = L.display === null ? null : (Number(L.display) || null);
     }
     if ('opacity' in p) s.opacity = p.opacity === null ? null : Math.min(1, Math.max(0.2, Number(p.opacity) || 0.6));
-    for (const k of ['animations', 'rememberPosition', 'pinned', 'closeOnBlur', 'launchAtLogin']) if (typeof p[k] === 'boolean') s[k] = p[k];
+    for (const k of ['animations', 'rememberPosition', 'pinned', 'closeOnBlur', 'launchAtLogin', 'iconShortcuts']) if (typeof p[k] === 'boolean') s[k] = p[k];
     if (p.rememberPosition === false) s.position = null;
     saveStore();
     applySettings(prevMode);
@@ -935,6 +1000,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    if (process.platform === 'win32') app.setAppUserModelId(APP_ID); // agrupa na barra de tarefas com o atalho do Taiga
+    migrateLegacyData();
     loadStore();
     if (!store.initialized) {
       detect();
@@ -944,11 +1011,11 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     createWindow();
 
-    tray = new Tray(nativeImage.createFromPath(ICON_PATH).resize({ width: 16, height: 16 }));
-    tray.setToolTip('Arsenal');
+    tray = new Tray(nativeImage.createFromPath(windowIconPath())); // o .ico já traz o tamanho certo para a bandeja
+    tray.setToolTip('Taiga');
     tray.on('click', () => { if (!justHidden()) toggleWindow(); });
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: 'Abrir Arsenal', click: showWindow },
+      { label: 'Abrir Taiga', click: showWindow },
       { type: 'separator' },
       { label: 'Sair', click: () => app.quit() },
     ]));

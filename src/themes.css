@@ -183,3 +183,68 @@
   --toast-bg: rgba(60,22,52,.97);
   --danger: #ff9b9b;
 }
+
+/* ---------- identidade Taiga ----------
+   Taiga Night #0B3A33 · Pine #17604F · Spruce #2FA67F · Mint #8FE3C0 · Frost #E4F4EC */
+[data-theme="taiga"] {
+  --bg-rgb: 11 58 51;
+  --alpha-base: .88;
+  --text: #E4F4EC;
+  --muted: rgba(228,244,236,.62);
+  --surface: rgba(143,227,192,.09);
+  --surface-2: rgba(143,227,192,.20);
+  --border: rgba(143,227,192,.24);
+  --accent: #8FE3C0;
+  --accent2: #2FA67F;
+  --on-accent: #0B3A33;
+  --ico-bg: linear-gradient(150deg, rgba(23,96,79,.95), rgba(11,58,51,.95));
+  --ico-shadow: inset 0 1px 1px rgba(143,227,192,.35), inset 0 0 0 1px rgba(143,227,192,.12), 0 6px 16px rgba(0,0,0,.35);
+  --ico-shadow-hover: inset 0 1px 1px rgba(143,227,192,.5), inset 0 0 0 1px rgba(143,227,192,.22), 0 12px 26px rgba(0,0,0,.45);
+  --ico-radius: 17px;
+  --toast-bg: rgba(11,58,51,.97);
+  --danger: #ff9b9b;
+}
+
+[data-theme="taiga-light"] {
+  --bg-rgb: 228 244 236;
+  --alpha-base: .84;
+  --text: #0B3A33;
+  --muted: rgba(11,58,51,.62);
+  --surface: rgba(23,96,79,.08);
+  --surface-2: rgba(23,96,79,.16);
+  --border: rgba(23,96,79,.22);
+  --accent: #17604F;
+  --accent2: #2FA67F;
+  --on-accent: #E4F4EC;
+  --ico-bg: rgba(255,255,255,.9);
+  --ico-shadow: 0 4px 12px rgba(11,58,51,.18), inset 0 0 0 1px rgba(23,96,79,.1);
+  --ico-shadow-hover: 0 10px 22px rgba(11,58,51,.28), inset 0 0 0 1px rgba(23,96,79,.18);
+  --ico-radius: 17px;
+  --toast-bg: rgba(244,251,247,.97);
+  --danger: #c0392b;
+}
+
+[data-theme="taiga-glass"] {
+  --bg-rgb: 11 58 51;
+  --alpha-base: .30;
+  --text: #F4FBF8;
+  --muted: rgba(228,244,236,.7);
+  --surface: rgba(143,227,192,.12);
+  --surface-2: rgba(143,227,192,.24);
+  --border: rgba(143,227,192,.34);
+  --accent: rgba(228,244,236,.94);
+  --accent2: #8FE3C0;
+  --on-accent: #0B3A33;
+  --ico-bg: linear-gradient(150deg, rgba(143,227,192,.34), rgba(23,96,79,.18) 55%, rgba(143,227,192,.14));
+  --ico-shadow: inset 0 1px 1px rgba(228,244,236,.7), inset 0 -1px 2px rgba(143,227,192,.25), inset 0 0 0 1px rgba(143,227,192,.16), 0 10px 24px rgba(4,30,26,.34);
+  --ico-shadow-hover: inset 0 1px 1px rgba(228,244,236,.9), inset 0 -1px 2px rgba(143,227,192,.35), inset 0 0 0 1px rgba(143,227,192,.26), 0 16px 32px rgba(4,30,26,.42);
+  --ico-radius: 19px;
+  --toast-bg: rgba(11,58,51,.78);
+  --bf: blur(16px) saturate(1.8);
+  --text-shadow: 0 1px 8px rgba(2,24,20,.55);
+  --orbs: 1;
+  --sheen: 1;
+  --orb1: rgba(47,166,127,.95);
+  --orb2: rgba(143,227,192,.8);
+  --orb3: rgba(23,96,79,.95);
+}
