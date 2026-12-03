@@ -407,7 +407,7 @@ function buildDisplays() {
 function applyLayout(size, labels, fs = state.settings.fontScale || 1) {
   const root = document.documentElement;
   root.style.setProperty('--ico', size + 'px');
-  const cico = Math.min(46, Math.max(26, Math.round(size * 0.62))); // ícone do menu compacto acompanha o slider
+  const cico = Math.min(42, Math.max(26, Math.round(size * 0.62))); // ícone do menu compacto acompanha o slider
   root.style.setProperty('--cico', cico + 'px');
   root.style.setProperty('--cico-k', String(cico / 58));
   root.style.setProperty('--ico-k', String(size / 58));
@@ -431,7 +431,7 @@ function contentWidth() {
 let barSize = null; // tamanho da barra na última medição
 let barAnim = 0;    // transição em andamento
 const barWindow = (L, w, h) => (L.edge === 'top' ? [h + GUTTER, Math.max(w, 320)] : [Math.max(h, 340), w + GUTTER]);
-const BADGE = 52; // lado do badge recolhido (o ícone do cabeçalho tem o mesmo tamanho: a troca é contínua)
+const BADGE = 68; // área do badge = barra recolhida (ícone de 52 px + 8 px de preenchimento): só a altura cresce ao abrir
 const BAR_T = 'width .32s cubic-bezier(.3, 1, .4, 1), height .32s cubic-bezier(.3, 1, .4, 1), padding .3s ease, gap .3s ease, border-radius .3s ease, background-color .3s ease, box-shadow .3s ease';
 let pendingBadgeExpand = false; // o próximo ajuste da barra começa no badge (menu sob demanda abrindo)
 function fitCompactBar(L) {

@@ -440,7 +440,7 @@ async function buildState() {
 const GLASS_MARGIN = 32;   // janela solta transparente
 const DOCK_MARGIN = 18;    // menu lateral expandido
 const BADGE_MARGIN = 18;   // badge recolhido: mesma margem do menu expandido, assim o ícone não muda de lugar ao expandir/recolher
-const BADGE_SIZE = 52;
+const BADGE_SIZE = 68;     // área do badge = barra recolhida: ícone de 52 px + 8 px de preenchimento (igual ao da barra)
 const DOCK_GAP = 10;       // distância do painel até a borda da tela
 let clearWin = false;      // a janela atual é transparente?
 let winMargin = 0;         // margem realmente aplicada à janela atual

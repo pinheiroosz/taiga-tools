@@ -332,8 +332,7 @@ body[data-mode="dock"][data-edge="top"] #content.leaving { transform: translateY
   display: none; position: absolute; inset: 0; z-index: 40; place-items: center; border: 0; border-radius: inherit;
   background: transparent; color: var(--text); cursor: pointer; transition: transform .22s cubic-bezier(.3, 1.4, .5, 1);
 }
-#badge:hover { transform: scale(1.1); }
-#badge:active { transform: scale(.94); }
+/* sem efeito de escala ao passar o mouse: o badge precisa ter EXATAMENTE a mesma medida do cabeçalho */
 body.badge #badge { display: grid; animation: badgeIn .3s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes badgeIn { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
 body.badge #content, body.badge #settings, body.badge #popover, body.badge #tooltip, body.badge #toast, body.badge #dropzone { display: none; }
@@ -541,21 +540,24 @@ body.compact #grid, body.compact header { overscroll-behavior: contain; }
 /* ---------- badge = cabeçalho recolhido: o mesmo ícone, na mesma posição ---------- */
 body.badge #panel { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 html body.badge #panel, html body.badge[data-material] #panel { background: none !important; box-shadow: none !important; border-radius: 0; }
-#badge { position: relative; inset: auto; z-index: auto; width: 52px; height: 52px; padding: 0; border-radius: 12px; place-items: initial; }
+#badge { position: relative; inset: auto; z-index: auto; width: 68px; height: 68px; padding: 8px; border-radius: 12px; place-items: initial; }
 body.badge #badge { display: block; animation: none; }
-#badge img { position: static; inset: auto; width: 100%; height: 100%; display: block; border-radius: 12px; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+/* ícone do badge e do cabeçalho: a MESMA medida, raio e sombra (52 px, raio 12) */
+#badge img, #dockhead img { width: 52px; height: 52px; display: block; border-radius: 12px; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+#badge img { position: static; inset: auto; }
 
 /* cabeçalho da barra do menu lateral: o ícone do app (o badge "sobe" até aqui ao expandir) */
 #dockhead { display: none; }
-body.compact #dockhead { display: grid; place-items: center; order: 0; flex: none; width: var(--cell); height: var(--cell); cursor: default; transition: width .32s cubic-bezier(.3, 1, .4, 1), height .32s cubic-bezier(.3, 1, .4, 1); }
+body.compact #dockhead { display: grid; place-items: center; order: 0; flex: none; width: 52px; height: 52px; cursor: default; }
 body.compact[data-vis="ondemand"] #dockhead { cursor: pointer; }
-body.compact #dockhead img { width: 100%; height: 100%; display: block; pointer-events: none; border-radius: calc(var(--cell) * .28); filter: drop-shadow(0 4px 8px rgba(0,0,0,.35)); transition: border-radius .32s ease; }
+body.compact #dockhead img { pointer-events: none; }
 body[data-edge="left"].compact header, body[data-edge="right"].compact header { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 2px; }
 body[data-edge="top"].compact header { border-left: 1px solid var(--border); padding-left: 8px; margin-left: 2px; }
 
 /* forma recolhida (igual ao badge): sem fundo nem preenchimento, só o ícone de 52 px; o resto aparece ao expandir */
-body.compact #content.from-badge { padding: 0; gap: 0; border-radius: 12px; background: transparent !important; box-shadow: none !important; }
-body.compact #content.from-badge #dockhead { width: 52px; height: 52px; }
-body.compact #content.from-badge #dockhead img { border-radius: 12px; }
+body.compact #content.from-badge { background: transparent !important; box-shadow: none !important; }
 body.compact #content > :not(#dockhead) { transition: opacity .28s ease .1s; }
 body.compact #content.from-badge > :not(#dockhead) { opacity: 0; pointer-events: none; transition-delay: 0s; }
+
+#badge { transition: none; }
+#badge:hover, #badge:active { transform: none; }
