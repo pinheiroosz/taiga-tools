@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-contextBridge.exposeInMainWorld('arsenal', {
+contextBridge.exposeInMainWorld('taiga', {
   state: () => ipcRenderer.invoke('state'),
   selectFolder: (id) => ipcRenderer.invoke('folder:select', id),
   createFolder: () => ipcRenderer.invoke('folder:create'),
@@ -8,6 +8,9 @@ contextBridge.exposeInMainWorld('arsenal', {
   setFolderIcon: (id, icon) => ipcRenderer.invoke('folder:icon', id, icon),
   deleteFolder: (id) => ipcRenderer.invoke('folder:delete', id),
   launch: (id) => ipcRenderer.invoke('apps:launch', id),
+  listInstalled: (force) => ipcRenderer.invoke('apps:installed', !!force),
+  installedIcon: (id) => ipcRenderer.invoke('apps:installedIcon', id),
+  addInstalled: (items) => ipcRenderer.invoke('apps:addInstalled', items),
   pick: () => ipcRenderer.invoke('apps:pick'),
   detect: () => ipcRenderer.invoke('apps:detect'),
   reorder: (from, to) => ipcRenderer.invoke('apps:reorder', from, to),
@@ -18,14 +21,18 @@ contextBridge.exposeInMainWorld('arsenal', {
   clearRecent: () => ipcRenderer.invoke('recent:clear'),
   setClickThrough: (v) => ipcRenderer.invoke('win:clickthrough', !!v),
   restoreApp: (snap) => ipcRenderer.invoke('apps:restore', snap),
-  resize: (h, w) => ipcRenderer.invoke('win:resize', h, w),
+  resize: (h, w, opts) => ipcRenderer.invoke('win:resize', h, w, opts),
   hide: () => ipcRenderer.invoke('win:hide'),
+  settingsSession: (open, section) => ipcRenderer.invoke('ui:settings', !!open, section),
+  setSection: (section) => ipcRenderer.invoke('ui:section', section),
+  ready: () => ipcRenderer.invoke('ui:ready'),
+  closeSettings: () => ipcRenderer.invoke('ui:closeSettings'),
   expand: (focus) => ipcRenderer.invoke('dock:expand', !!focus),
   collapse: () => ipcRenderer.invoke('dock:collapse'),
   center: () => ipcRenderer.invoke('win:center'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   dropFiles: (files) => ipcRenderer.invoke('apps:drop', Array.from(files).map((f) => webUtils.getPathForFile(f))),
   on: (channel, cb) => {
-    if (['shown', 'will-hide', 'dock-state', 'refresh', 'launch', 'rename', 'rename-app'].includes(channel)) ipcRenderer.on(channel, (_e, ...a) => cb(...a));
+    if (['shown', 'will-hide', 'dock-state', 'store-changed', 'settings-window', 'open-settings-overlay', 'close-settings-overlay', 'refresh', 'launch', 'rename', 'rename-app'].includes(channel)) ipcRenderer.on(channel, (_e, ...a) => cb(...a));
   },
 });

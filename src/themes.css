@@ -47,16 +47,16 @@
   --alpha-base: .84;
   --text: #e9fbff;
   --muted: rgba(233,251,255,.55);
-  --surface: rgba(0,240,255,.06);
-  --surface-2: rgba(0,240,255,.15);
-  --border: rgba(0,240,255,.35);
+  --surface: color-mix(in srgb, var(--accent) 6%, transparent);
+  --surface-2: color-mix(in srgb, var(--accent) 15%, transparent);
+  --border: color-mix(in srgb, var(--accent) 35%, transparent);
   --accent: #00f0ff;
   --accent2: #ff2bd6;
   --on-accent: #04101a;
-  --ico-bg: rgba(0,240,255,.06);
-  --ico-shadow: 0 0 0 1px rgba(0,240,255,.45), 0 0 14px rgba(0,240,255,.35), inset 0 0 12px rgba(255,43,214,.22);
-  --ico-shadow-hover: 0 0 0 1px #00f0ff, 0 0 22px rgba(0,240,255,.8), inset 0 0 14px rgba(255,43,214,.4);
-  --glow: 0 0 12px rgba(0,240,255,.75), 0 0 30px rgba(255,43,214,.35);
+  --ico-bg: color-mix(in srgb, var(--accent) 6%, transparent);
+  --ico-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 35%, transparent), inset 0 0 12px color-mix(in srgb, var(--accent2) 22%, transparent);
+  --ico-shadow-hover: 0 0 0 1px var(--accent), 0 0 22px color-mix(in srgb, var(--accent) 80%, transparent), inset 0 0 14px color-mix(in srgb, var(--accent2) 40%, transparent);
+  --glow: 0 0 12px color-mix(in srgb, var(--accent) 75%, transparent), 0 0 30px color-mix(in srgb, var(--accent2) 35%, transparent);
   --toast-bg: rgba(10,8,30,.97);
   --danger: #ff6b9b;
 }
@@ -118,8 +118,8 @@
   --text: #f8f8f2;
   --muted: rgba(248,248,242,.55);
   --surface: rgba(98,114,164,.22);
-  --surface-2: rgba(189,147,249,.25);
-  --border: rgba(189,147,249,.30);
+  --surface-2: color-mix(in srgb, var(--accent) 25%, transparent);
+  --border: color-mix(in srgb, var(--accent) 30%, transparent);
   --accent: #bd93f9;
   --accent2: #ff79c6;
   --on-accent: #1d1e2a;
@@ -133,9 +133,9 @@
   --alpha-base: .78;
   --text: #eceff4;
   --muted: rgba(236,239,244,.56);
-  --surface: rgba(136,192,208,.10);
-  --surface-2: rgba(136,192,208,.22);
-  --border: rgba(136,192,208,.28);
+  --surface: color-mix(in srgb, var(--accent) 10%, transparent);
+  --surface-2: color-mix(in srgb, var(--accent) 22%, transparent);
+  --border: color-mix(in srgb, var(--accent) 28%, transparent);
   --accent: #88c0d0;
   --accent2: #81a1c1;
   --on-accent: #1f2530;
@@ -149,16 +149,16 @@
   --alpha-base: .88;
   --text: #b8ffcb;
   --muted: rgba(184,255,203,.5);
-  --surface: rgba(0,255,102,.06);
-  --surface-2: rgba(0,255,102,.16);
-  --border: rgba(0,255,102,.30);
+  --surface: color-mix(in srgb, var(--accent) 6%, transparent);
+  --surface-2: color-mix(in srgb, var(--accent) 16%, transparent);
+  --border: color-mix(in srgb, var(--accent) 30%, transparent);
   --accent: #00ff66;
   --accent2: #7cff00;
   --on-accent: #02140a;
-  --ico-bg: rgba(0,255,102,.06);
-  --ico-shadow: 0 0 0 1px rgba(0,255,102,.4), 0 0 10px rgba(0,255,102,.25);
-  --ico-shadow-hover: 0 0 0 1px #00ff66, 0 0 20px rgba(0,255,102,.6);
-  --glow: 0 0 14px rgba(0,255,102,.55);
+  --ico-bg: color-mix(in srgb, var(--accent) 6%, transparent);
+  --ico-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent), 0 0 10px color-mix(in srgb, var(--accent) 25%, transparent);
+  --ico-shadow-hover: 0 0 0 1px var(--accent), 0 0 20px color-mix(in srgb, var(--accent) 60%, transparent);
+  --glow: 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent);
   --ico-radius: 8px;
   --toast-bg: rgba(2,18,8,.97);
   --danger: #ff6b6b;
@@ -170,9 +170,9 @@
   --alpha-base: .62;
   --text: #fff1ea;
   --muted: rgba(255,241,234,.6);
-  --surface: rgba(255,150,100,.10);
-  --surface-2: rgba(255,150,100,.22);
-  --border: rgba(255,170,120,.30);
+  --surface: color-mix(in srgb, var(--accent) 10%, transparent);
+  --surface-2: color-mix(in srgb, var(--accent) 22%, transparent);
+  --border: color-mix(in srgb, var(--accent) 30%, transparent);
   --accent: #ff7a59;
   --accent2: #ffb347;
   --on-accent: #2a0d1c;
@@ -182,4 +182,69 @@
   --ico-radius: 17px;
   --toast-bg: rgba(60,22,52,.97);
   --danger: #ff9b9b;
+}
+
+/* ---------- identidade Taiga ----------
+   Taiga Night #0B3A33 · Pine #17604F · Spruce #2FA67F · Mint #8FE3C0 · Frost #E4F4EC */
+[data-theme="taiga"] {
+  --bg-rgb: 11 58 51;
+  --alpha-base: .88;
+  --text: #E4F4EC;
+  --muted: rgba(228,244,236,.62);
+  --surface: color-mix(in srgb, var(--accent) 9%, transparent);
+  --surface-2: color-mix(in srgb, var(--accent) 20%, transparent);
+  --border: color-mix(in srgb, var(--accent) 24%, transparent);
+  --accent: #8FE3C0;
+  --accent2: #2FA67F;
+  --on-accent: #0B3A33;
+  --ico-bg: linear-gradient(150deg, rgba(23,96,79,.95), rgba(11,58,51,.95));
+  --ico-shadow: inset 0 1px 1px color-mix(in srgb, var(--accent) 35%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent), 0 6px 16px rgba(0,0,0,.35);
+  --ico-shadow-hover: inset 0 1px 1px color-mix(in srgb, var(--accent) 50%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent), 0 12px 26px rgba(0,0,0,.45);
+  --ico-radius: 17px;
+  --toast-bg: rgba(11,58,51,.97);
+  --danger: #ff9b9b;
+}
+
+[data-theme="taiga-light"] {
+  --bg-rgb: 228 244 236;
+  --alpha-base: .84;
+  --text: #0B3A33;
+  --muted: rgba(11,58,51,.62);
+  --surface: color-mix(in srgb, var(--accent) 8%, transparent);
+  --surface-2: color-mix(in srgb, var(--accent) 16%, transparent);
+  --border: color-mix(in srgb, var(--accent) 22%, transparent);
+  --accent: #17604F;
+  --accent2: #2FA67F;
+  --on-accent: #E4F4EC;
+  --ico-bg: rgba(255,255,255,.9);
+  --ico-shadow: 0 4px 12px rgba(11,58,51,.18), inset 0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
+  --ico-shadow-hover: 0 10px 22px rgba(11,58,51,.28), inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+  --ico-radius: 17px;
+  --toast-bg: rgba(244,251,247,.97);
+  --danger: #c0392b;
+}
+
+[data-theme="taiga-glass"] {
+  --bg-rgb: 11 58 51;
+  --alpha-base: .30;
+  --text: #F4FBF8;
+  --muted: rgba(228,244,236,.7);
+  --surface: rgba(143,227,192,.12);
+  --surface-2: rgba(143,227,192,.24);
+  --border: rgba(143,227,192,.34);
+  --accent: rgba(228,244,236,.94);
+  --accent2: #8FE3C0;
+  --on-accent: #0B3A33;
+  --ico-bg: linear-gradient(150deg, rgba(143,227,192,.34), rgba(23,96,79,.18) 55%, rgba(143,227,192,.14));
+  --ico-shadow: inset 0 1px 1px rgba(228,244,236,.7), inset 0 -1px 2px rgba(143,227,192,.25), inset 0 0 0 1px rgba(143,227,192,.16), 0 10px 24px rgba(4,30,26,.34);
+  --ico-shadow-hover: inset 0 1px 1px rgba(228,244,236,.9), inset 0 -1px 2px rgba(143,227,192,.35), inset 0 0 0 1px rgba(143,227,192,.26), 0 16px 32px rgba(4,30,26,.42);
+  --ico-radius: 19px;
+  --toast-bg: rgba(11,58,51,.78);
+  --bf: blur(16px) saturate(1.8);
+  --text-shadow: 0 1px 8px rgba(2,24,20,.55);
+  --orbs: 1;
+  --sheen: 1;
+  --orb1: rgba(47,166,127,.95);
+  --orb2: rgba(143,227,192,.8);
+  --orb3: rgba(23,96,79,.95);
 }

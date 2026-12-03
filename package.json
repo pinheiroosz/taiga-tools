@@ -1,25 +1,26 @@
 {
-  "name": "arsenal",
-  "version": "1.0.0",
-  "description": "Pasta de ferramentas de segurança estilo iOS",
+  "name": "taiga",
+  "version": "1.4.2",
+  "description": "Taiga: suas pastas, como uma floresta organizada.",
   "main": "src/main.js",
   "author": "Raven Ferramentas",
   "license": "MIT",
   "scripts": {
-    "icon": "node scripts/make-icon.js",
     "icons": "node scripts/build-icons.js",
     "start": "electron .",
-    "dist": "npm run icon && npm run icons && electron-builder --win nsis"
+    "dist": "npm run icons && electron-builder --win nsis",
+    "release": "node scripts/release.js"
   },
   "build": {
-    "appId": "br.com.ravenferramentas.arsenal",
-    "productName": "Arsenal",
+    "appId": "br.com.ravenferramentas.taiga",
+    "productName": "Taiga",
     "directories": {
       "output": "dist"
     },
     "files": [
       "src/**/*",
       "build/icon.png",
+      "build/icon.ico",
       "package.json"
     ],
     "win": {
@@ -31,14 +32,27 @@
           ]
         }
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
-    }
+      "createStartMenuShortcut": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "shortcutName": "Taiga"
+    },
+    "extraResources": [
+      {
+        "from": "build/icons",
+        "to": "icons",
+        "filter": [
+          "*.ico"
+        ]
+      }
+    ]
   },
   "devDependencies": {
     "@fontsource-variable/dm-sans": "^5.3.0",
@@ -50,8 +64,10 @@
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@fontsource-variable/sora": "^5.3.0",
     "@fontsource-variable/space-grotesk": "^5.3.0",
+    "@fontsource/poppins": "^5.3.0",
     "electron": "^45.6.0",
     "electron-builder": "^26.18.0",
     "lucide": "^1.86.0"
-  }
+  },
+  "productName": "Taiga"
 }

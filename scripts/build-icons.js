@@ -5,7 +5,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 
 // ícones da interface + ícones que podem ser escolhidos para as pastas
-const UI = ['plus', 'pin', 'settings', 'x', 'grip', 'external-link', 'pencil', 'trash', 'palette', 'check', 'undo-2', 'layout-grid', 'download', 'rotate-ccw-clock'];
+const UI = ['plus', 'pin', 'settings', 'x', 'grip', 'external-link', 'pencil', 'trash', 'palette', 'check', 'undo-2', 'layout-grid', 'download', 'rotate-ccw-clock', 'app-window', 'file-plus', 'search', 'store', 'loader', 'ellipsis', 'type', 'layout-dashboard', 'shapes', 'layers', 'keyboard', 'folder-plus-corner', 'monitor','square','rotate-ccw', 'panel-left', 'panel-right', 'panel-top', 'mouse-pointer-click', 'arrow-left-right'];
 const FOLDER_ICONS = [
   'folder', 'shield-exclamation-point', 'shield', 'bug', 'lock', 'key-round', 'terminal', 'network', 'wifi', 'radar',
   'database', 'server', 'cloud', 'cpu', 'code-xml', 'git-branch', 'wrench', 'globe', 'compass', 'sparkles',
