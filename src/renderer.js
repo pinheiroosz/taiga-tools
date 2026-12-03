@@ -30,7 +30,12 @@ const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 // No menu lateral a interface vira uma barra só de ícones (como a barra de tarefas). Com as configurações
 // abertas ela volta ao formato completo (precisa de espaço), e o badge (recolhido) tem layout próprio.
 // layout em uso AGORA: enquanto as configurações estão abertas o main devolve "solta" (o escolhido só volta ao fechar)
-const nowLayout = () => state.layoutNow || state.settings.layout;
+// No menu lateral as configurações abrem numa janela PRÓPRIA (a mesma página, carregada com #settings), e o menu
+// continua visível na outra janela, se atualizando ao vivo.
+const IS_SETTINGS_WINDOW = location.hash === '#settings';
+document.body.classList.toggle('settings-window', IS_SETTINGS_WINDOW);
+const storedDock = () => state.settings.layout.mode === 'dock';
+const nowLayout = () => (IS_SETTINGS_WINDOW ? { mode: 'float', edge: 'left', align: 'center', visibility: 'fixed', display: null } : (state.layoutNow || state.settings.layout));
 const isDockMode = () => nowLayout().mode === 'dock';
 const pickerEl = $('picker');
 const pickerOpen = () => pickerEl.classList.contains('open');
@@ -307,11 +312,45 @@ const effectiveIcon = (s) => (s.appIcon && s.appIcon !== 'auto' ? s.appIcon : TH
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 const resolveTheme = (id) => (id === 'system' ? (darkQuery.matches ? 'dark' : 'light') : id);
 
+// cor de texto legível sobre uma cor (hex ou rgb/rgba): escuro sobre cores claras, claro sobre escuras
+function contrastOn(color) {
+  let r = 0, g = 0, b = 0, a = 1;
+  const c = String(color).trim();
+  let m;
+  if ((m = c.match(/^#([0-9a-f]{3,8})$/i))) {
+    let h = m[1];
+    if (h.length <= 4) h = [...h].map((x) => x + x).join('');
+    r = parseInt(h.slice(0, 2), 16); g = parseInt(h.slice(2, 4), 16); b = parseInt(h.slice(4, 6), 16);
+    if (h.length === 8) a = parseInt(h.slice(6, 8), 16) / 255;
+  } else if ((m = c.match(/rgba?\(([^)]+)\)/i))) {
+    const v = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+    [r, g, b] = v; if (v.length > 3) a = v[3];
+  }
+  // alpha < 1 sobre um painel escuro: mistura com o fundo escuro para estimar a cor que se vê
+  const mix = (x) => x * a + 20 * (1 - a);
+  const lum = (0.2126 * mix(r) + 0.7152 * mix(g) + 0.0722 * mix(b)) / 255;
+  return lum > 0.5 ? '#0b1020' : '#f6fbf8';
+}
+
+// variante do tema: troca as cores primária e secundária (e o texto sobre a primária acompanha)
+function applyThemeSwap(s) {
+  const root = document.documentElement;
+  for (const v of ['--accent', '--accent2', '--on-accent']) root.style.removeProperty(v);
+  if (!(s.themeSwap || {})[s.theme]) return;
+  const cs = getComputedStyle(root);
+  const a1 = cs.getPropertyValue('--accent').trim(), a2 = cs.getPropertyValue('--accent2').trim();
+  if (!a1 || !a2) return;
+  root.style.setProperty('--accent', a2);
+  root.style.setProperty('--accent2', a1);
+  root.style.setProperty('--on-accent', contrastOn(a2));
+}
+
 function applySettings(s) {
   state.settings = s;
   const root = document.documentElement;
   root.dataset.theme = resolveTheme(s.theme);
   root.dataset.tone = themeTone(root.dataset.theme);
+  applyThemeSwap(s);
   root.dataset.font = s.font || 'default';
   if (s.opacity === null || s.opacity === undefined) root.style.removeProperty('--alpha');
   else root.style.setProperty('--alpha', String(s.opacity));
@@ -353,6 +392,11 @@ function applySettings(s) {
   $('remember').checked = s.rememberPosition;
   $('login').checked = s.launchAtLogin;
   document.querySelectorAll('#themes .theme').forEach((b) => {
+    const swapped = !!(s.themeSwap || {})[b.dataset.id];
+    b.classList.toggle('swapped', swapped);
+    const t = THEMES.find((x) => x.id === b.dataset.id);
+    const dots = b.querySelectorAll('.sw i');
+    (swapped ? [t.dots[1], t.dots[0]] : t.dots).forEach((c, i) => { if (dots[i]) dots[i].style.background = c; }); // pontos: primária, secundária
     const sel = b.dataset.id === s.theme;
     b.classList.toggle('sel', sel);
     b.setAttribute('aria-checked', String(sel));
@@ -384,23 +428,40 @@ function syncSeg(id, value) {
   });
 }
 
-// monitores (só aparece quando há mais de um)
-function buildDisplays() {
-  const row = $('lmonRow');
+// mini-mapa dos monitores (como a tela de exibição do Windows): clique no monitor para levar o Taiga para ele
+function buildMonitors() {
   const list = state.displays || [];
-  row.hidden = list.length < 2;
-  const cur = state.settings.layout?.display;
-  const wrap = $('lmon');
-  wrap.replaceChildren(...list.map((d) => {
+  const wrap = $('monitors');
+  if (!list.length) { wrap.replaceChildren(); return; }
+  const minX = Math.min(...list.map((d) => d.bounds.x)), minY = Math.min(...list.map((d) => d.bounds.y));
+  const maxX = Math.max(...list.map((d) => d.bounds.x + d.bounds.width)), maxY = Math.max(...list.map((d) => d.bounds.y + d.bounds.height));
+  const W = wrap.clientWidth || 470, H = 150, pad = 14;
+  const k = Math.min((W - 2 * pad) / (maxX - minX), (H - 2 * pad) / (maxY - minY));
+  const offX = (W - (maxX - minX) * k) / 2, offY = (H - (maxY - minY) * k) / 2;
+  const now = state.displayNow;
+  const nodes = list.map((d) => {
     const b = document.createElement('button');
-    b.textContent = d.label + (d.primary ? ' ★' : '');
-    b.dataset.v = d.id;
-    const sel = cur === d.id || (cur === null && d.primary);
-    b.classList.toggle('sel', sel);
+    b.className = 'mon' + (d.id === now ? ' sel' : '');
     b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(d.id === now));
+    const px = Math.round(d.bounds.width * d.scale), py = Math.round(d.bounds.height * d.scale);
+    b.dataset.tip = `${d.label}${d.primary ? ' (principal)' : ''} · ${px}×${py}`;
+    b.style.left = Math.round(offX + (d.bounds.x - minX) * k) + 'px';
+    b.style.top = Math.round(offY + (d.bounds.y - minY) * k) + 'px';
+    b.style.width = Math.max(44, Math.round(d.bounds.width * k) - 4) + 'px';
+    b.style.height = Math.max(34, Math.round(d.bounds.height * k) - 4) + 'px';
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = d.label.replace('Monitor ', '');
+    b.append(icon('monitor', 20, 1.8), n);
+    if (d.primary) { const st = document.createElement('span'); st.className = 'pri'; st.textContent = 'principal'; b.appendChild(st); }
     b.addEventListener('click', () => lay({ display: d.primary ? null : d.id }));
     return b;
-  }));
+  });
+  wrap.replaceChildren(...nodes);
+  const cur = list.find((d) => d.id === now) || list[0];
+  $('monNote').textContent = `${cur.label}${cur.primary ? ' (principal)' : ''} · ${Math.round(cur.bounds.width * cur.scale)}×${Math.round(cur.bounds.height * cur.scale)}`
+    + (list.length > 1 ? ` · ${list.length} monitores` : '');
 }
 
 // tamanho dos ícones e nomes: tudo vira variável CSS e a grade se reorganiza sozinha
@@ -481,6 +542,7 @@ function fitCompactBar(L) {
 let fitRaf = 0;
 const GUTTER = 290; // espaço ao lado/abaixo da barra compacta, para popovers e dicas
 function fitWindow() {
+  if (IS_SETTINGS_WINDOW) return; // a janela de configurações tem tamanho fixo (definido pelo main)
   cancelAnimationFrame(fitRaf);
   fitRaf = requestAnimationFrame(() => {
     if (state.badge) { barSize = null; return; } // recolhido: o main mantém o tamanho do badge
@@ -561,7 +623,13 @@ function buildSettings() {
     const nm = document.createElement('span');
     nm.className = 'nm';
     nm.textContent = t.name;
-    b.append(sw, nm);
+    const swap = document.createElement('span');
+    swap.className = 'swap';
+    swap.setAttribute('role', 'button');
+    swap.dataset.tip = 'Inverter cores: a secundária vira a primária';
+    swap.append(icon('arrow-left-right', 13, 2.2));
+    swap.addEventListener('click', (e) => { e.stopPropagation(); save({ theme: t.id, themeSwap: { [t.id]: !(state.settings.themeSwap || {})[t.id] } }); });
+    b.append(sw, nm, swap);
     b.addEventListener('click', () => save({ theme: t.id }));
     wrap.appendChild(b);
   }
@@ -621,6 +689,7 @@ function buildSettings() {
 // ---- seções das configurações ----
 let curSection = 'theme';
 function selectSection(id, notify = true) {
+  if (id === 'icons') id = 'layout'; // a antiga seção Ícones agora faz parte de Layout
   if (!document.querySelector(`.spane[data-s="${id}"]`)) id = 'theme';
   curSection = id;
   document.querySelectorAll('#snav button').forEach((b) => {
@@ -632,6 +701,7 @@ function selectSection(id, notify = true) {
   document.querySelectorAll('.spane').forEach((p) => p.classList.toggle('active', p.dataset.s === id));
   $('sbody').scrollTop = 0;
   if (id === 'theme') syncOpacity();
+  if (id === 'layout') requestAnimationFrame(buildMonitors);
   if (notify) window.taiga.setSection(id);
 }
 
@@ -649,17 +719,21 @@ function paintSettings(open) {
 // Abrir as configurações põe a janela no modo "solta" (precisa de espaço); ao fechar ela volta ao layout escolhido.
 // Quem decide é o main (sessão de configurações); aqui só pedimos e redesenhamos com o layout em uso.
 async function setSettingsOpen(open) {
+  if (IS_SETTINGS_WINDOW) { if (!open) await window.taiga.closeSettings(); return; }
+  if (storedDock()) { await window.taiga.settingsSession(open, curSection); return; } // menu lateral: janela própria
   if (open && pickerOpen()) closePicker();
   paintSettings(open);
   await window.taiga.settingsSession(open, curSection);
   await refresh();
 }
 const settingsOpen = () => settingsEl.classList.contains('open');
+// configurações abertas? (no menu lateral é uma janela à parte)
+const settingsIsOpen = () => (IS_SETTINGS_WINDOW ? true : storedDock() ? !!state.settingsWindowOpen : settingsOpen());
 
 darkQuery.addEventListener('change', () => { if (state.settings.theme === 'system') applySettings(state.settings); });
 
 // ---------- barra superior ----------
-$('gear').addEventListener('click', () => setSettingsOpen(!settingsOpen()));
+$('gear').addEventListener('click', () => setSettingsOpen(!settingsIsOpen()));
 $('pin').addEventListener('click', () => save({ pinned: !state.settings.pinned }));
 
 
@@ -674,7 +748,7 @@ $('dockhead').addEventListener('click', () => { if (onDemandOpen()) collapseNow(
 $('badge').addEventListener('click', () => { clearTimeout(badgeTimer); window.taiga.expand(true); });
 
 // não recolhe enquanto o usuário está no meio de algo
-const collapseBlocked = () => state.settings.pinned || settingsOpen() || pickerOpen() || popEl.classList.contains('show') || dragIndex >= 0 || !!document.querySelector('.name-edit, .tab input');
+const collapseBlocked = () => state.settings.pinned || settingsOpen() || !!state.settingsWindowOpen || pickerOpen() || popEl.classList.contains('show') || dragIndex >= 0 || !!document.querySelector('.name-edit, .tab input');
 // a barra encolhe até virar o badge (só o ícone), no mesmo lugar; depois a janela encolhe e o badge assume
 async function shrinkToBadge() {
   const w = content.offsetWidth, h = content.offsetHeight;
@@ -704,7 +778,7 @@ content.addEventListener('mouseleave', () => {
   collapseTimer = setTimeout(() => { if (onDemandOpen() && !collapseBlocked()) collapseNow(); }, 650);
 });
 // "fechar" no modo sob demanda apenas recolhe para o badge
-const closeWindow = () => (onDemandOpen() ? collapseNow() : window.taiga.hide());
+const closeWindow = () => (IS_SETTINGS_WINDOW ? window.taiga.closeSettings() : onDemandOpen() ? collapseNow() : window.taiga.hide());
 $('close').addEventListener('click', closeWindow);
 
 // reflexo do Liquid Glass seguindo o mouse
@@ -1152,7 +1226,14 @@ async function refresh({ animate = false } = {}) {
   document.body.classList.toggle('badge', !!s.badge);
   if (s.badge) { content.classList.remove('leaving', 'enter', 'from-badge'); content.removeAttribute('style'); }
   syncCompact();
-  buildDisplays();
+  if (IS_SETTINGS_WINDOW) { // janela de configurações: sempre no formato "janela", em vidro, com margem própria
+    document.body.classList.remove('badge', 'compact', 'dockgrid');
+    document.body.classList.add('clear');
+    document.documentElement.style.setProperty('--m', '18px');
+  } else if (storedDock()) {
+    $('gear').setAttribute('aria-pressed', String(!!s.settingsWindowOpen));
+  }
+  buildMonitors();
   $('version').textContent = 'v' + s.version;
   render(animate);
   return state;
@@ -1201,7 +1282,7 @@ window.addEventListener('keydown', async (e) => {
     if (pickerOpen()) return closePicker();
     return settingsOpen() ? setSettingsOpen(false) : closeWindow();
   }
-  if (e.ctrlKey && e.key === ',') { e.preventDefault(); return setSettingsOpen(!settingsOpen()); }
+  if (e.ctrlKey && e.key === ',') { e.preventDefault(); return setSettingsOpen(!settingsIsOpen()); }
   const ids = state.folders.map((f) => f.id);
   let target = null;
   if (e.ctrlKey && e.key === 'Tab') {
@@ -1217,9 +1298,15 @@ window.addEventListener('keydown', async (e) => {
 window.taiga.on('shown', (animate) => {
   content.classList.remove('leaving', 'enter');
   if (animate && animOn()) { void content.offsetWidth; content.classList.add('enter'); fadePanel(); }
-  setSettingsOpen(false);
+  if (!storedDock()) setSettingsOpen(false); // janela solta: fecha a sobreposição; menu lateral: a janela de configurações é independente
   refresh({ animate });
 });
+// qualquer janela mudou algo (configurações, pastas, apps): esta janela se atualiza ao vivo
+let storeRefreshTimer;
+window.taiga.on('store-changed', () => { clearTimeout(storeRefreshTimer); storeRefreshTimer = setTimeout(() => refresh(), 90); });
+window.taiga.on('settings-window', (open) => { state.settingsWindowOpen = open; if (!IS_SETTINGS_WINDOW) $('gear').setAttribute('aria-pressed', String(open)); });
+window.taiga.on('open-settings-overlay', async () => { paintSettings(true); await refresh(); });   // menu lateral -> janela solta: configurações abrem sobre a janela
+window.taiga.on('close-settings-overlay', async () => { paintSettings(false); await refresh(); }); // janela solta -> menu lateral: passam para a janela própria
 window.taiga.on('dock-state', async (open) => {
   content.classList.remove('leaving', 'enter');
   if (open && animOn()) { // o menu nasce do badge: começa só com o ícone, no mesmo lugar, e expande
@@ -1239,7 +1326,8 @@ hydrateIcons(); // ícones do Lucide que estão no HTML
   const first = await window.taiga.state();
   state = first;
   buildSettings();
-  if (first.settingsSession) { selectSection(first.uiSection, false); paintSettings(true); }
+  if (IS_SETTINGS_WINDOW) { selectSection(first.uiSection, false); paintSettings(true); }
+  else if (first.settingsSession) { selectSection(first.uiSection, false); paintSettings(true); }
   await refresh({ animate: true });
   window.taiga.ready(); // o main mostra a janela nova só agora, já desenhada
 })();

@@ -21,7 +21,7 @@ body.solid #panel { background: rgb(var(--bg-rgb)); }
    com cantos arredondados, sombra e esferas de cor discretas para não esconder o que está atrás */
 body.clear #panel {
   border-radius: 28px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.34), 0 2px 6px rgba(0,0,0,.26);
+  box-shadow: none; /* sem sombra externa em volta do app */
 }
 body.clear #panel::before { opacity: calc(var(--orbs) * .38); }
 html[data-theme="glass"] body.clear { --alpha-base: .24; }
@@ -364,7 +364,7 @@ body.compact #content {
   width: max-content; height: max-content; max-width: 100%; max-height: 100%; padding: 8px; gap: 6px; align-items: center;
   flex-direction: column; border-radius: 24px; overflow: clip;
   background: rgb(var(--bg-rgb) / max(var(--alpha, var(--alpha-base)), .62));
-  box-shadow: 0 8px 28px rgba(0,0,0,.4), 0 2px 6px rgba(0,0,0,.25), inset 0 0 0 1px var(--border), inset 0 1px 0 rgba(255,255,255,.14);
+  box-shadow: inset 0 0 0 1px var(--border), inset 0 1px 0 rgba(255,255,255,.14); /* só a borda interna: sem sombra em volta da barra */
 }
 body[data-edge="top"].compact #content { flex-direction: row; }
 body.compact #titlebar { order: 3; -webkit-app-region: no-drag; height: auto; margin: 0; padding: 0; flex-direction: var(--dir); gap: 5px; cursor: default; }
@@ -565,3 +565,45 @@ body.compact #content.from-badge > :not(#dockhead) { opacity: 0; pointer-events:
 /* botão de nova pasta: ícone folder-plus-corner */
 .tab.plus svg { width: 16px; height: 16px; }
 body.compact .tab.plus svg { width: 18px; height: 18px; }
+
+/* ---------- aba Layout: cartões, botões com ícone e mini-mapa de monitores ---------- */
+.card { background: var(--surface); border-radius: 16px; padding: 13px 14px 12px; margin: 0 0 10px; }
+.card h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: calc(11.5px * var(--fs, 1)); font-weight: 600; letter-spacing: .7px; text-transform: uppercase; color: var(--muted); }
+.card h4 svg { flex: none; opacity: .85; }
+.card .seg { background: var(--surface-2); margin: 0 6px 6px 0; }
+.card .seg:last-of-type { margin-bottom: 0; }
+.card .row { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.card .row:first-of-type { padding-top: 2px; }
+.card .row:last-child { border-bottom: 0; padding-bottom: 2px; }
+.card .note { margin: 10px 0 0; }
+.seg button { display: inline-flex; align-items: center; gap: 7px; }
+.seg button svg { flex: none; }
+
+.monmap { position: relative; height: 150px; border-radius: 12px; background: var(--surface-2); overflow: hidden; }
+.mon {
+  position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px;
+  border-radius: 8px; border: 2px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer;
+  transition: border-color .18s, background .18s, color .18s, transform .15s, box-shadow .2s;
+}
+.mon:hover { color: var(--text); border-color: var(--accent2); transform: translateY(-1px); }
+.mon.sel { border-color: var(--accent2); background: color-mix(in srgb, var(--accent2) 26%, transparent); color: var(--text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent2) 24%, transparent); }
+.mon .n { font-size: calc(15px * var(--fs, 1)); font-weight: 600; line-height: 1; }
+.mon .pri { font-size: calc(9.5px * var(--fs, 1)); opacity: .7; letter-spacing: .3px; }
+.monmap + .note { text-align: center; }
+
+/* ---------- variante do tema (cores primária/secundária invertidas) ---------- */
+.theme .swap {
+  position: absolute; top: 6px; right: 6px; z-index: 2; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+  background: rgba(0,0,0,.42); color: #fff; opacity: .55; transition: opacity .15s, background .15s, transform .2s cubic-bezier(.3, 1.4, .5, 1);
+}
+.theme:hover .swap, .theme.sel .swap { opacity: 1; }
+.theme .swap:hover { background: var(--accent2); color: var(--on-accent); transform: rotate(180deg); }
+.theme.swapped .swap { opacity: 1; background: var(--accent2); color: var(--on-accent); }
+
+/* ---------- janela de configurações (menu lateral): só a barra de título e as configurações ---------- */
+body.settings-window #content > :not(#titlebar) { display: none; }
+body.settings-window #titlebar { -webkit-app-region: drag; cursor: grab; }
+body.settings-window .brand { display: flex; }
+body.settings-window #pin, body.settings-window #gear { display: none; }
+html body.settings-window #panel { background: rgb(var(--bg-rgb) / max(var(--alpha, var(--alpha-base)), .88)) !important; }
+body.settings-window #settings { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }

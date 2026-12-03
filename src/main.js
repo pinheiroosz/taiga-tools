@@ -15,6 +15,7 @@ const KNOWN = /\b(zap|zenmap|burp|wireshark|ghidra|metasploit|autopsy|fiddler|x6
 const IGNORE = /uninstall|desinstal|remove|readme|manual|document|licen|help|ajuda|release notes/i;
 
 const DEFAULT_SETTINGS = {
+  themeSwap: {},          // por tema: true = variante com as cores primária e secundária invertidas
   theme: 'taiga',          // taiga | taiga-light | taiga-glass | system | dark | light | neon | glass | glass-light | dracula | nord | matrix | sunset
   material: 'acrylic',     // acrylic | mica | none
   opacity: null,           // null = padrão do tema; ou 0.2–1
@@ -119,6 +120,7 @@ function loadStore() {
   }
   store.settings = { ...DEFAULT_SETTINGS, ...(store.settings || {}) };
   store.settings.layout = { ...DEFAULT_SETTINGS.layout, ...(store.settings.layout || {}) };
+  store.settings.themeSwap = { ...(store.settings.themeSwap || {}) };
   if (!store.folders.length) store.folders = [{ id: newId(), name: 'Segurança', apps: [] }];
   migrateFolders();
   // identidade Taiga: quem nunca escolheu fonte passa para a Poppins (uma vez)
@@ -128,12 +130,22 @@ function loadStore() {
   }
   if (!store.folders.some((f) => f.id === store.active)) store.active = store.folders[0].id;
 }
-function saveStore() {
+// avisa todas as janelas que algo mudou (ex.: a janela de configurações altera o menu lateral e ele se atualiza ao vivo)
+let broadcastTimer = null;
+function broadcastChanged() {
+  clearTimeout(broadcastTimer);
+  broadcastTimer = setTimeout(() => {
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('store-changed');
+  }, 60);
+}
+
+function saveStore(silent = false) {
   fs.mkdirSync(path.dirname(storeFile()), { recursive: true });
   // grava em arquivo temporário e renomeia: um desligamento no meio não corrompe as configurações
   const tmp = storeFile() + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(store, null, 2));
   fs.renameSync(tmp, storeFile());
+  if (!silent) broadcastChanged();
 }
 
 const RECENT_LIMIT = 12;
@@ -416,6 +428,7 @@ async function buildState() {
     apps,
     settings: store.settings,
     windowClear: clearWin,
+    settingsWindowOpen: settingsWinOpen(),
     appIcons: APP_ICONS,
     appIconNow: currentIconId(),
     layoutNow: layout(),
@@ -424,9 +437,62 @@ async function buildState() {
     margin: winMargin,
     badge: isBadge(),
     dockExpanded: expanded,
-    displays: screen.getAllDisplays().map((d, i) => ({ id: d.id, primary: d.id === screen.getPrimaryDisplay().id, label: `Monitor ${i + 1}` })),
+    displays: screen.getAllDisplays().map((d, i) => ({
+      id: d.id, primary: d.id === screen.getPrimaryDisplay().id, label: `Monitor ${i + 1}`,
+      bounds: d.bounds, scale: d.scaleFactor,
+    })),
+    // monitor em uso agora: o do menu lateral (escolhido) ou aquele onde está a janela solta
+    displayNow: (isDock() ? dockDisplay() : screen.getDisplayMatching(win.getBounds())).id,
     version: app.getVersion(),
   };
+}
+
+// ---------- janela de configurações (usada no menu lateral) ----------
+// Com o menu lateral ativo as configurações abrem numa janela própria, e o menu continua visível e se atualiza
+// ao vivo enquanto você muda tema, layout, ícones, monitor etc.
+let settingsWin = null;
+const SETTINGS_CONTENT_H = 640;
+const settingsWinOpen = () => !!(settingsWin && !settingsWin.isDestroyed() && settingsWin.isVisible());
+
+function openSettingsWindow() {
+  if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
+  const wa = dockDisplay().workArea;
+  const m = 18;
+  const w = WIDTH + 2 * m;
+  const h = Math.min(SETTINGS_CONTENT_H, wa.height - 40) + 2 * m;
+  const sw = new BrowserWindow({
+    x: Math.round(wa.x + (wa.width - w) / 2), y: Math.round(wa.y + (wa.height - h) / 2), width: w, height: h,
+    useContentSize: true, frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
+    show: false, transparent: true, hasShadow: false, backgroundColor: '#00000000', skipTaskbar: true, icon: windowIconPath(),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false },
+  });
+  settingsWin = sw;
+  sw.setMenuBarVisibility(false);
+  sw.setAlwaysOnTop(true, 'floating');
+  sw.loadFile(path.join(__dirname, 'index.html'), { hash: 'settings' });
+  const reveal = () => { if (sw.isDestroyed() || sw.isVisible()) return; sw.show(); sw.focus(); if (win && !win.isDestroyed()) win.webContents.send('settings-window', true); };
+  sw.webContents.once('did-finish-load', () => setTimeout(reveal, 1800)); // segurança: se a interface demorar, mostra mesmo assim
+  sw.__reveal = reveal; // chamado quando a interface termina de desenhar (ui:ready)
+  sw.on('closed', () => {
+    if (settingsWin === sw) settingsWin = null;
+    if (win && !win.isDestroyed()) win.webContents.send('settings-window', false);
+  });
+}
+function closeSettingsWindow() { if (settingsWin && !settingsWin.isDestroyed()) settingsWin.close(); }
+
+// janela solta <-> menu lateral com as configurações abertas: elas trocam de "superfície" (sobreposição na janela / janela própria)
+function reconcileSettingsSurface() {
+  if (dockStored() && settingsSession) {          // estava em janela solta com configurações abertas e foi para o menu lateral
+    settingsSession = false;
+    return 'to-window';
+  }
+  if (!dockStored() && settingsWinOpen()) {       // estava no menu lateral com a janela de configurações e voltou para janela solta
+    closeSettingsWindow();
+    settingsSession = true;
+    floatHeight = Math.max(floatHeight, 560);
+    return 'to-overlay';
+  }
+  return null;
 }
 
 // ---------- janela ----------
@@ -484,8 +550,9 @@ function createWindow() {
     show: false,
     icon: windowIconPath(),
     backgroundColor: '#00000000',
+    hasShadow: false, // sem sombra do sistema em volta do app (janela transparente ou normal)
     ...(clearWin
-      ? { transparent: true, hasShadow: false }
+      ? { transparent: true }
       : { backgroundMaterial: 'acrylic', roundedCorners: true }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -509,7 +576,7 @@ function createWindow() {
     if (w !== win || isDock() || !store.settings.rememberPosition) return;
     const [x, y] = w.getPosition();
     store.settings.position = { x: x + winMargin, y: y + winMargin }; // guarda a origem do painel, não da janela
-    saveStore();
+    saveStore(true);
   });
   applyNative();
   applyGeometry();
@@ -651,7 +718,7 @@ function applyGeometry({ smooth = false, place = false } = {}) {
 
 function setExpanded(v, focus = false) {
   if (!isOnDemand() || !win) return;
-  if (!v && dialogOpen) return; // um diálogo de arquivo aberto tira o mouse da janela: não recolhe
+  if (!v && (dialogOpen || settingsWinOpen())) return; // diálogo ou janela de configurações abertos: o menu fica aberto para você ver as mudanças
   if (v !== expanded) {
     expanded = v;
     applyGeometry();
@@ -693,6 +760,19 @@ function placementOrigin(w, h) {
   }
   const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   return { x: Math.round(wa.x + (wa.width - w) / 2), y: Math.round(wa.y + (wa.height - h) / 2) };
+}
+
+// janela solta: leva a janela para o centro do monitor escolhido e guarda a posição
+function moveFloatToDisplay(id) {
+  if (!win || win.isDestroyed()) return;
+  const d = screen.getAllDisplays().find((x) => x.id === id) || screen.getPrimaryDisplay();
+  const b = win.getBounds();
+  const wa = d.workArea;
+  moveWindowTo({ x: Math.round(wa.x + (wa.width - b.width) / 2), y: Math.round(wa.y + (wa.height - b.height) / 2), width: b.width, height: b.height }, true);
+  if (store.settings.rememberPosition) {
+    store.settings.position = { x: Math.round(wa.x + (wa.width - b.width) / 2) + winMargin, y: Math.round(wa.y + (wa.height - b.height) / 2) + winMargin };
+    saveStore();
+  }
 }
 
 function placeWindow() {
@@ -931,6 +1011,10 @@ function registerIpc() {
   ipcMain.handle('ui:settings', (_e, open, section) => {
     if (section) uiSection = String(section).slice(0, 24);
     const o = !!open;
+    if (dockStored()) { // menu lateral: janela própria; o menu continua visível (e aberto, se for sob demanda)
+      if (o) { openSettingsWindow(); if (onDemandStored()) setExpanded(true); } else closeSettingsWindow();
+      return;
+    }
     if (o === settingsSession) return;
     settingsSession = o;
     applyNative();
@@ -939,7 +1023,11 @@ function registerIpc() {
   });
   ipcMain.handle('ui:section', (_e, section) => { uiSection = String(section || 'theme').slice(0, 24); });
   // a interface terminou de desenhar: se há uma troca de janela em andamento, é a hora de mostrar a nova
-  ipcMain.handle('ui:ready', (e) => { if (swap && e.sender === swap.fresh.webContents) swap.finish(); });
+  ipcMain.handle('ui:ready', (e) => {
+    if (swap && e.sender === swap.fresh.webContents) swap.finish();
+    if (settingsWin && !settingsWin.isDestroyed() && e.sender === settingsWin.webContents) settingsWin.__reveal();
+  });
+  ipcMain.handle('ui:closeSettings', () => closeSettingsWindow());
   ipcMain.handle('dock:expand', (_e, focus) => setExpanded(true, !!focus));
   ipcMain.handle('dock:collapse', () => setExpanded(false));
   ipcMain.handle('win:hide', () => hideWindow());
@@ -958,6 +1046,7 @@ function registerIpc() {
     const s = store.settings;
     const p = patch || {};
     const prevMode = s.layout.mode;
+    let movedDisplay = false;
     if (THEMES.includes(p.theme)) {
       s.theme = p.theme;
       // Liquid Glass usa a janela transparente; sair dele volta para o acrílico
@@ -968,6 +1057,12 @@ function registerIpc() {
     }
     if (['clear', 'acrylic', 'mica', 'none'].includes(p.material)) s.material = p.material;
     if (FONTS.includes(p.font)) s.font = p.font;
+    if (p.themeSwap && typeof p.themeSwap === 'object') {
+      for (const [k, v] of Object.entries(p.themeSwap)) {
+        if (!THEMES.includes(k) || typeof v !== 'boolean') continue;
+        if (v) s.themeSwap[k] = true; else delete s.themeSwap[k];
+      }
+    }
     if ('appIcon' in p) s.appIcon = p.appIcon === 'auto' || APP_ICONS.some((i) => i.id === p.appIcon) ? p.appIcon : 'auto';
     if ('iconSize' in p) s.iconSize = Math.min(96, Math.max(36, Math.round(Number(p.iconSize) || DEFAULT_SETTINGS.iconSize)));
     if ('fontScale' in p) s.fontScale = Math.round(Math.min(1.4, Math.max(0.8, Number(p.fontScale) || 1)) * 100) / 100;
@@ -978,13 +1073,22 @@ function registerIpc() {
       if (['left', 'right', 'top'].includes(L.edge)) s.layout.edge = L.edge;
       if (['start', 'center', 'end'].includes(L.align)) s.layout.align = L.align;
       if (['fixed', 'ondemand'].includes(L.visibility)) s.layout.visibility = L.visibility;
-      if ('display' in L) s.layout.display = L.display === null ? null : (Number(L.display) || null);
+      if ('display' in L) { s.layout.display = L.display === null ? null : (Number(L.display) || null); movedDisplay = true; }
     }
     if ('opacity' in p) s.opacity = p.opacity === null ? null : Math.min(1, Math.max(0.2, Number(p.opacity) || 0.6));
     for (const k of ['animations', 'rememberPosition', 'pinned', 'closeOnBlur', 'launchAtLogin', 'iconShortcuts']) if (typeof p[k] === 'boolean') s[k] = p[k];
     if (p.rememberPosition === false) s.position = null;
     saveStore();
+    const surface = reconcileSettingsSurface();
     applySettings(prevMode);
+    if (surface === 'to-window') {
+      openSettingsWindow();
+      if (onDemandStored()) setExpanded(true);
+      if (win && !win.isDestroyed()) win.webContents.send('close-settings-overlay');
+    } else if (surface === 'to-overlay' && win && !win.isDestroyed()) {
+      win.webContents.send('open-settings-overlay');
+    }
+    if (movedDisplay && !dockStored()) moveFloatToDisplay(s.layout.display ?? screen.getPrimaryDisplay().id);
     return s;
   });
 }

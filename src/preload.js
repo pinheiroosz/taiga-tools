@@ -26,12 +26,13 @@ contextBridge.exposeInMainWorld('taiga', {
   settingsSession: (open, section) => ipcRenderer.invoke('ui:settings', !!open, section),
   setSection: (section) => ipcRenderer.invoke('ui:section', section),
   ready: () => ipcRenderer.invoke('ui:ready'),
+  closeSettings: () => ipcRenderer.invoke('ui:closeSettings'),
   expand: (focus) => ipcRenderer.invoke('dock:expand', !!focus),
   collapse: () => ipcRenderer.invoke('dock:collapse'),
   center: () => ipcRenderer.invoke('win:center'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   dropFiles: (files) => ipcRenderer.invoke('apps:drop', Array.from(files).map((f) => webUtils.getPathForFile(f))),
   on: (channel, cb) => {
-    if (['shown', 'will-hide', 'dock-state', 'refresh', 'launch', 'rename', 'rename-app'].includes(channel)) ipcRenderer.on(channel, (_e, ...a) => cb(...a));
+    if (['shown', 'will-hide', 'dock-state', 'store-changed', 'settings-window', 'open-settings-overlay', 'close-settings-overlay', 'refresh', 'launch', 'rename', 'rename-app'].includes(channel)) ipcRenderer.on(channel, (_e, ...a) => cb(...a));
   },
 });

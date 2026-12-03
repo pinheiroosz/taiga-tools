@@ -18,7 +18,9 @@ em pastas, no estilo das pastas do iOS, em vez de lotar a barra de tarefas.
 - **Temas**: Taiga, Taiga Claro, Taiga Glass, Sistema, Escuro, Claro, Neon, Liquid Glass, Glass Claro, Dracula, Nord, Matrix, Pôr do sol.
 - **Fontes** embutidas: Poppins Medium (padrão), Manrope, Inter, Outfit, Sora, DM Sans, Plus Jakarta Sans, Space Grotesk, Geist, JetBrains Mono; tamanho do texto ajustável.
 - **Ícone do app por tema**: janela, bandeja e atalhos (Menu Iniciar, Área de Trabalho, barra de tarefas) trocam de ícone conforme o tema (automático) ou o que você escolher. O ícone gravado no `.exe` é fixo no Windows.
-- Tamanho dos ícones, nomes opcionais, animações, abrir com o Windows, atalho global `Ctrl+Alt+S`.
+- Aba **Layout** unificada (monitor, modo, borda, tamanho dos ícones, nomes opcionais); temas com variante de cores invertidas;
+  no menu lateral as configurações abrem numa janela própria e o menu segue visível, atualizando em tempo real.
+- Animações, abrir com o Windows, atalho global `Ctrl+Alt+S`.
 
 ## Identidade
 

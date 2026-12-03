@@ -43,7 +43,6 @@
         <button role="tab" data-s="theme" data-tip="Tema"><i data-icon="palette" data-size="18"></i><span class="lw"><span class="label">Tema</span></span></button>
         <button role="tab" data-s="font" data-tip="Fonte"><i data-icon="type" data-size="18"></i><span class="lw"><span class="label">Fonte</span></span></button>
         <button role="tab" data-s="layout" data-tip="Layout"><i data-icon="layout-dashboard" data-size="18"></i><span class="lw"><span class="label">Layout</span></span></button>
-        <button role="tab" data-s="icons" data-tip="Ícones"><i data-icon="shapes" data-size="18"></i><span class="lw"><span class="label">Ícones</span></span></button>
         <button role="tab" data-s="apps" data-tip="Aplicativos"><i data-icon="app-window" data-size="18"></i><span class="lw"><span class="label">Aplicativos</span></span></button>
         <button role="tab" data-s="keys" data-tip="Atalhos e Dicas"><i data-icon="keyboard" data-size="18"></i><span class="lw"><span class="label">Atalhos e Dicas</span></span></button>
       </nav>
@@ -88,51 +87,60 @@
 
         <!-- Layout -->
         <div class="spane" data-s="layout" role="tabpanel">
-          <div class="row stack"><label>Modo</label>
+          <div class="card">
+            <h4><i data-icon="monitor" data-size="15"></i>Monitor</h4>
+            <div id="monitors" class="monmap" role="radiogroup" aria-label="Monitor"></div>
+            <p class="note" id="monNote"></p>
+          </div>
+
+          <div class="card">
+            <h4><i data-icon="panel-left" data-size="15"></i>Modo</h4>
             <div class="seg" id="lmode" role="radiogroup" aria-label="Modo da janela">
-              <button data-v="float" role="radio">Janela solta</button>
-              <button data-v="dock" role="radio">Menu lateral</button>
+              <button data-v="float" role="radio"><i data-icon="app-window" data-size="15"></i><span>Janela solta</span></button>
+              <button data-v="dock" role="radio"><i data-icon="panel-left" data-size="15"></i><span>Menu lateral</span></button>
             </div>
           </div>
+
           <div class="dock-only">
-            <div class="row stack"><label>Posição</label>
+            <div class="card">
+              <h4>Posição e alinhamento</h4>
               <div class="seg" id="ledge" role="radiogroup" aria-label="Posição do menu">
-                <button data-v="left" role="radio">Esquerda</button>
-                <button data-v="top" role="radio">Topo</button>
-                <button data-v="right" role="radio">Direita</button>
+                <button data-v="left" role="radio"><i data-icon="panel-left" data-size="15"></i><span>Esquerda</span></button>
+                <button data-v="top" role="radio"><i data-icon="panel-top" data-size="15"></i><span>Topo</span></button>
+                <button data-v="right" role="radio"><i data-icon="panel-right" data-size="15"></i><span>Direita</span></button>
               </div>
-            </div>
-            <div class="row stack"><label>Alinhamento</label>
               <div class="seg" id="lalign" role="radiogroup" aria-label="Alinhamento do menu">
                 <button data-v="start" role="radio"></button>
                 <button data-v="center" role="radio">Centro</button>
                 <button data-v="end" role="radio"></button>
               </div>
             </div>
-            <div class="row stack"><label>Visibilidade</label>
+            <div class="card">
+              <h4>Visibilidade</h4>
               <div class="seg" id="lvis" role="radiogroup" aria-label="Visibilidade do menu">
-                <button data-v="fixed" role="radio">Fixa</button>
-                <button data-v="ondemand" role="radio">Sob demanda</button>
+                <button data-v="fixed" role="radio"><i data-icon="pin" data-size="15"></i><span>Fixa</span></button>
+                <button data-v="ondemand" role="radio"><i data-icon="mouse-pointer-click" data-size="15"></i><span>Sob demanda</span></button>
               </div>
+              <p class="note">Fixa: o menu fica sempre visível na borda. Sob demanda: só o ícone do app fica na borda; passe o mouse ou clique nele para abrir o menu, e ele recolhe quando o mouse sai.</p>
             </div>
-            <div class="row stack" id="lmonRow"><label>Monitor</label><div class="seg" id="lmon" role="radiogroup" aria-label="Monitor"></div></div>
-            <p class="note">Fixa: o menu fica sempre visível na borda. Sob demanda: só um badge pequeno fica na borda; passe o mouse ou clique nele para abrir o menu, e ele recolhe quando o mouse sai.</p>
           </div>
-          <p class="note">Enquanto estas configurações estão abertas a janela fica solta; ao fechar, ela volta para o layout escolhido.</p>
-          <h3>Comportamento</h3>
-          <div class="row"><label for="blur">Fechar ao clicar fora da janela</label><input type="checkbox" class="switch" id="blur"></div>
-          <div class="row float-only"><label for="remember">Lembrar posição da janela</label><input type="checkbox" class="switch" id="remember"></div>
-          <div class="row"><label for="login">Iniciar com o Windows (na bandeja)</label><input type="checkbox" class="switch" id="login"></div>
-          <div class="row float-only"><label>Posição</label><button id="center" class="btn">Centralizar no monitor atual</button></div>
-        </div>
 
-        <!-- Ícones -->
-        <div class="spane" data-s="icons" role="tabpanel">
-          <div class="row">
-            <label for="iconSize">Tamanho dos ícones</label>
-            <div class="slider"><input type="range" id="iconSize" min="36" max="96" step="2"><output id="iconSizeOut"></output><button id="iconSizeReset" class="link" data-tip="Voltar ao tamanho padrão">padrão</button></div>
+          <div class="card">
+            <h4><i data-icon="shapes" data-size="15"></i>Ícones</h4>
+            <div class="row">
+              <label for="iconSize">Tamanho dos ícones</label>
+              <div class="slider"><input type="range" id="iconSize" min="36" max="96" step="2"><output id="iconSizeOut"></output><button id="iconSizeReset" class="link" data-tip="Voltar ao tamanho padrão">padrão</button></div>
+            </div>
+            <div class="row"><label for="labels">Mostrar nome dos apps<span class="sub">No menu lateral compacto os nomes ficam sempre ocultos.</span></label><input type="checkbox" class="switch" id="labels"></div>
           </div>
-          <div class="row"><label for="labels">Mostrar nome dos apps<span class="sub">No menu lateral compacto os nomes ficam sempre ocultos.</span></label><input type="checkbox" class="switch" id="labels"></div>
+
+          <div class="card">
+            <h4><i data-icon="sliders-horizontal" data-size="15"></i>Comportamento</h4>
+            <div class="row"><label for="blur">Fechar ao clicar fora da janela</label><input type="checkbox" class="switch" id="blur"></div>
+            <div class="row float-only"><label for="remember">Lembrar posição da janela</label><input type="checkbox" class="switch" id="remember"></div>
+            <div class="row"><label for="login">Iniciar com o Windows (na bandeja)</label><input type="checkbox" class="switch" id="login"></div>
+            <div class="row float-only"><label>Posição</label><button id="center" class="btn">Centralizar no monitor atual</button></div>
+          </div>
         </div>
 
         <!-- Aplicativos -->
